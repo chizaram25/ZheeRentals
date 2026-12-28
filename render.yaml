@@ -4,7 +4,7 @@ services:
     name: zheerentals
     runtime: node
     plan: free
-    region: frankfurt
+    region: ohio
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
