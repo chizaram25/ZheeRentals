@@ -1,0 +1,71 @@
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/red-hat-display'
+import '@fontsource-variable/red-hat-text'
+import './style.css'
+import { areas, cars, findCar, occasions } from './data'
+import { useRoute } from './router'
+import { StoreProvider } from './store'
+import { Icon, Logo, type IconName } from './ui'
+import { CarDetails, Cars, Favourites } from './pages/Browse'
+import { Home } from './pages/Home'
+import { BookStep } from './pages/Book'
+import { BookingPage, Bookings, Confirmed } from './pages/Bookings'
+import { Profile, Settings } from './pages/Account'
+import { Help, Offers } from './pages/More'
+
+const menu: { route: string; name: string; icon: IconName }[] = [
+  { route: 'home', name: 'Home', icon: 'home' },
+  { route: 'bookings', name: 'Bookings', icon: 'bookings' },
+  { route: 'favourites', name: 'Favourites', icon: 'heart' },
+  { route: 'profile', name: 'Profile', icon: 'profile' },
+]
+
+/** The menu item to light up for a page. */
+const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : route === 'account-settings' ? 'profile' : route)
+
+function Page({ route }: { route: string }) {
+  const car = findCar(route.replace(/^car-/, ''))
+  if (route.startsWith('car-') && car) return <CarDetails key={car.id} car={car} />
+  if (route === 'cars' || route.startsWith('cars-'))
+    return <Cars occasion={occasions.find((o) => `cars-${o.id}` === route)?.id ?? null} />
+  if (route.startsWith('book-')) return <BookStep key={route} route={route} />
+  if (/^booking-ZR\d+$/.test(route)) return <BookingPage key={route} number={route.slice(8)} />
+  switch (route) {
+    case 'booking-confirmed': return <Confirmed />
+    case 'bookings': return <Bookings />
+    case 'favourites': return <Favourites />
+    case 'profile': return <Profile />
+    case 'account-settings': return <Settings />
+    case 'offers': return <Offers />
+    case 'help': return <Help />
+    default: return <Home />
+  }
+}
+
+function App() {
+  const route = useRoute()
+  return (
+    <>
+      <header className="glass">
+        <a href="#home" aria-label="ZheeRentals home"><Logo /></a>
+        <nav className="browse" aria-label="Browse">
+          {[['cars', 'Cars'], ['offers', 'Offers'], ['help', 'Help']].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={route.split('-')[0] === to ? 'page' : undefined}>{name}</a>)}
+        </nav>
+      </header>
+      <nav className="main-menu glass" aria-label="Main">
+        {menu.map((m) => <a key={m.route} href={`#${m.route}`} aria-current={current(route) === m.route ? 'page' : undefined}><Icon name={m.icon} />{m.name}</a>)}
+      </nav>
+      <main><Page route={route} /></main>
+      <footer>
+        <div><Logo /><p>Cars with a driver for weddings, graduations and events in Lagos.</p></div>
+        <nav aria-label="Cars"><b>Cars</b>{cars.map((c) => <a key={c.id} href={`#car-${c.id}`}>{c.name}</a>)}</nav>
+        <nav aria-label="Occasions"><b>Occasions</b>{occasions.map((o) => <a key={o.id} href={`#cars-${o.id}`}>{o.name}</a>)}<a href="#offers">Offers</a></nav>
+        <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a></nav>
+        <div><b>Pickup areas</b><p>{areas.join(', ')}</p></div>
+        <p className="small">A portfolio project. The company, cars, prices and bookings are sample data.</p>
+      </footer>
+    </>
+  )
+}
+
+createRoot(document.getElementById('root')!).render(<StoreProvider><App /></StoreProvider>)

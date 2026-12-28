@@ -1,0 +1,172 @@
+import { useEffect, useState, type ReactNode } from 'react'
+import { canCancel, type Booking } from '../../shared/booking.ts'
+import { clock, longDate } from '../../shared/dates.ts'
+import { naira } from '../../shared/pricing.ts'
+import { DRIVE_MINUTES, stages, stageTimes, track } from '../../shared/tracking.ts'
+import { findCar, findDuration, findOccasion } from '../data'
+import { useStore } from '../store'
+import { CarPicture, Empty, Icon } from '../ui'
+import { problem, SignIn } from './Account'
+
+const Facts = ({ b }: { b: Booking }) => (
+  <dl>
+    <div><dt>Occasion</dt><dd>{findOccasion(b.occasion)?.name}</dd></div>
+    <div><dt>Date</dt><dd>{longDate(b.date)}</dd></div>
+    <div><dt>Pickup time</dt><dd>{clock(b.time)}, {findDuration(b.duration).name.toLowerCase()}</dd></div>
+    <div><dt>Pickup</dt><dd>{b.address}, {b.area}</dd></div>
+    <div><dt>Booking number</dt><dd>{b.number}</dd></div>
+    <div className="total"><dt>Total</dt><dd>{naira(b.total)}</dd></div>
+  </dl>
+)
+
+export function Confirmed() {
+  const { confirmed: b } = useStore()
+  const car = b && findCar(b.carId)
+  if (!b || !car) return <Bookings />
+  return (
+    <section className="confirmed">
+      <span className="tick"><Icon name="check" /></span>
+      <h1>Booking confirmed</h1>
+      <p>Thank you, {b.name.split(' ')[0]}. Your {car.name} is reserved.</p>
+      <div className="summary"><CarPicture car={car} /><Facts b={b} /></div>
+      <a className="button" href={`#booking-${b.number}`}>View and track booking</a>
+      <a className="plain" href="#home">Back to home</a>
+    </section>
+  )
+}
+
+/** The signed-in visitor's bookings, or the page to show instead while there are none. */
+function useBookings(title: string) {
+  const { user, loadBookings } = useStore()
+  const [list, setList] = useState<Booking[]>()
+  const [error, setError] = useState('')
+  const email = user?.email
+  useEffect(() => {
+    if (email) loadBookings().then(setList, (e) => setError(problem(e)))
+    // Reload only when a different person signs in.
+  }, [email])
+
+  const page = (instead: ReactNode) => ({ instead, list: [] as Booking[], setList })
+  if (user === undefined) return page(null)
+  if (!user) return page(<div className="narrow"><SignIn title={title} /></div>)
+  if (error) return page(<Empty icon="bookings" title="We could not load your bookings"><p>{error}</p></Empty>)
+  if (!list) return page(<p className="wrap muted">Loading your bookings…</p>)
+  if (!list.length) return page(<Empty icon="bookings" title="No bookings yet"><p>Your bookings will appear here once you confirm one.</p><a className="button" href="#cars">Browse cars</a></Empty>)
+  return { list, setList, instead: undefined }
+}
+
+export function Bookings() {
+  const { list, instead } = useBookings('Sign in to see your bookings')
+  if (instead !== undefined) return instead
+  return (
+    <div className="wrap">
+      <h1>My bookings</h1>
+      <div className="grid two">
+        {list.map((b) => {
+          const car = findCar(b.carId)
+          return car && (
+            <article className="summary" key={b.number}>
+              <div className="mini"><CarPicture car={car} /><div><b>{car.name}</b><span>{status(b)}</span></div></div>
+              <Facts b={b} />
+              <a className="button line" href={`#booking-${b.number}`}>View booking</a>
+            </article>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+const status = (b: Booking) => (b.status === 'cancelled' ? 'Cancelled' : stages[track(b, new Date()).stage])
+
+export function BookingPage({ number }: { number: string }) {
+  const { list, setList, instead } = useBookings('Sign in to see this booking')
+  if (instead !== undefined) return instead
+  const b = list.find((x) => x.number === number), car = b && findCar(b.carId)
+  if (!b || !car) return <Empty icon="bookings" title="We could not find that booking"><p>It may belong to another account.</p><a className="button" href="#bookings">My bookings</a></Empty>
+  return (
+    <div className="wrap">
+      <a className="back" href="#bookings"><Icon name="back" />My bookings</a>
+      <div className="split">
+        <div>
+          <h1>{car.name}</h1>
+          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} />}
+        </div>
+        <aside className="summary">
+          <CarPicture car={car} />
+          <Facts b={b} />
+          <Cancel b={b} onChange={(next) => setList(list.map((x) => (x.number === next.number ? next : x)))} />
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+const MINUTE = 60_000
+
+/** Follows the clock. The preview plays the day of the event in a few seconds. */
+function Tracking({ b }: { b: Booking }) {
+  const [now, setNow] = useState(() => new Date())
+  const [playing, setPlaying] = useState(false)
+  const times = stageTimes(b)
+
+  useEffect(() => {
+    if (!playing) {
+      setNow(new Date())
+      const timer = setInterval(() => setNow(new Date()), 30_000)
+      return () => clearInterval(timer)
+    }
+    const start = times.leaving.getTime() - 8 * MINUTE
+    const frames = [...Array.from({ length: DRIVE_MINUTES + 24 }, (_, i) => start + i * MINUTE), ...Array(12).fill(times.done.getTime())]
+    let i = 0
+    setNow(new Date(frames[0]))
+    const timer = setInterval(() => (++i < frames.length ? setNow(new Date(frames[i])) : setPlaying(false)), 140)
+    return () => clearInterval(timer)
+  }, [playing, b.number])
+
+  const { stage, minutesAway, travelled } = track(b, now)
+  const lines = [
+    'We have your booking and the car is reserved.',
+    'Assigned the day before your event.',
+    stage === 2 ? `Arriving in ${minutesAway} min` : `Sets off about ${DRIVE_MINUTES} minutes before pickup.`,
+    `Pickup at ${clock(b.time)}, ${longDate(b.date)}`,
+    'Thank you for choosing ZheeRentals.',
+  ]
+  return (
+    <>
+      <div className="route" aria-hidden="true">
+        <div className="road"><i style={{ width: `${travelled * 100}%` }} /><span style={{ left: `${travelled * 100}%` }}><Icon name="car" /></span></div>
+        <p><span>ZheeRentals garage</span><span>{b.area}</span></p>
+      </div>
+      <ol className="stages">
+        {stages.map((name, i) => (
+          <li key={name} className={i < stage || stage === 4 ? 'done' : ''} aria-current={i === stage ? 'step' : undefined}>
+            <span><Icon name="check" /></span><div><b>{name}</b><p>{lines[i]}</p></div>
+          </li>
+        ))}
+      </ol>
+      <div className="notice sim">
+        <p><b>Simulated tracking.</b> The stages follow the clock, because this portfolio project has no real cars to follow.</p>
+        <button className="button line" onClick={() => setPlaying(!playing)}>{playing ? 'Stop' : 'Play the event day'}</button>
+      </div>
+    </>
+  )
+}
+
+function Cancel({ b, onChange }: { b: Booking; onChange: (b: Booking) => void }) {
+  const { cancel } = useStore()
+  const [asking, setAsking] = useState(false)
+  const [error, setError] = useState('')
+  if (b.status === 'cancelled') return null
+  if (!canCancel(b)) return track(b, new Date()).stage < 3 ? <p className="muted">Pickup is less than 48 hours away, so this can no longer be cancelled online.</p> : null
+  return (
+    <>
+      {error && <p className="error" role="alert">{error}</p>}
+      {asking
+        ? <div className="ask"><p>Cancel this booking?</p>
+            <button className="button" onClick={() => cancel(b.number).then(onChange, (e) => setError(problem(e)))}>Yes, cancel</button>
+            <button className="button line" onClick={() => setAsking(false)}>Keep it</button></div>
+        : <button className="button line" onClick={() => setAsking(true)}>Cancel booking</button>}
+    </>
+  )
+}

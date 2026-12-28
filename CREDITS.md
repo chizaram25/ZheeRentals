@@ -1,0 +1,29 @@
+# Photo sources
+
+Every photo is from Pexels, cropped:
+
+- `7-series-side.jpg`: https://www.pexels.com/photo/bmw-7-series-m-sport-with-20-inch-wheels-27489640/
+- `7-series-airfield.jpg`: https://www.pexels.com/photo/bmw-7er-28284095/
+- `continental-front.jpg`: https://www.pexels.com/photo/bentley-audi-17338596/
+- `a8-front.jpg`: https://www.pexels.com/photo/a-black-audi-a8-parked-on-the-side-of-the-road-in-mountains-16520979/
+- `g-class-street.jpg`: https://www.pexels.com/photo/mercedes-benz-g-class-parked-on-the-side-of-a-street-in-a-city-23230765/
+- `g-class-studio.jpg`: https://www.pexels.com/photo/black-mercedes-benz-g-class-14445435/
+- `g-class-side.jpg`: https://www.pexels.com/photo/black-mercedes-g-class-15446647/
+- `range-rover-front.jpg`: https://www.pexels.com/photo/luxury-suv-modern-range-rover-vogue-in-urban-setting-36646943/
+- `range-rover-rear.jpg`: https://www.pexels.com/photo/sleek-range-rover-suv-on-urban-street-36646945/
+- `v-class-front.jpg`: https://www.pexels.com/photo/black-mercedes-v-class-parked-by-the-sidewalk-with-the-side-door-open-17455633/
+- `hero-driver.jpg`: https://www.pexels.com/photo/8425046/
+- `driver-door.jpg`: https://www.pexels.com/photo/8425056/
+- `sclass-studio.jpg`: https://www.pexels.com/photo/18369292/
+- `sclass-studio-high.jpg`: https://www.pexels.com/photo/18369291/
+- `sclass-grille.jpg`: https://www.pexels.com/photo/31040150/
+- `sclass-wedding.jpg`: https://www.pexels.com/photo/37828108/
+- `ghost-alley.jpg`: https://www.pexels.com/photo/3764984/
+- `ghost-profile.jpg`: https://www.pexels.com/photo/3764986/
+- `occ-wedding.jpg`: https://www.pexels.com/photo/33737505/
+- `occ-graduation.jpg`: https://www.pexels.com/photo/31437216/
+- `occ-vip.jpg`, `x-carpet.jpg`: https://www.pexels.com/photo/39983767/
+- `occ-photoshoot.jpg`: https://www.pexels.com/photo/11091668/
+- `x-decor.jpg`: https://www.pexels.com/photo/37828110/
+- `x-champagne.jpg`: https://www.pexels.com/photo/6960140/
+- `x-photo.jpg`: https://www.pexels.com/photo/15380336/

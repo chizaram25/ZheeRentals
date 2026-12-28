@@ -1,0 +1,36 @@
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+CREATE TABLE IF NOT EXISTS users (
+  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  email         text NOT NULL UNIQUE,
+  name          text NOT NULL,
+  password_hash text NOT NULL,
+  created_at    timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash text PRIMARY KEY,
+  user_id    uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+  expires_at timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS favourites (
+  user_id uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+  car_id  text NOT NULL,
+  PRIMARY KEY (user_id, car_id)
+);
+
+CREATE TABLE IF NOT EXISTS bookings (
+  number     text PRIMARY KEY,
+  user_id    uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+  car_id     text NOT NULL,
+  blocked    tstzrange NOT NULL,
+  status     text NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+  total      integer NOT NULL,
+  details    jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  -- The database itself refuses two confirmed hires of one car that overlap.
+  CONSTRAINT one_hire_at_a_time EXCLUDE USING gist (car_id WITH =, blocked WITH &&) WHERE (status = 'confirmed')
+);
+
+CREATE INDEX IF NOT EXISTS bookings_by_user ON bookings (user_id, created_at DESC);
