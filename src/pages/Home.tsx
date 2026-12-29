@@ -5,12 +5,12 @@ import { clock, firstDate, lagosToday, lastDate, pickupTimes } from '../../share
 import { naira, quote } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES } from '../../shared/tracking.ts'
 import { areas, cars, city, durations, extras, findCar, findOccasion, occasions, type DurationId, type ExtraId, type OccasionId } from '../data'
-import hero from '../img/hero-driver.jpg'
 import driver from '../img/driver-door.jpg'
 import { DateField } from '../Calendar'
 import { go } from '../router'
 import { useStore } from '../store'
 import { Button } from '../Button'
+import { HeroVideo } from '../HeroVideo'
 import { Icon, Rates } from '../ui'
 import { Faq, OfferCards } from './More'
 
@@ -19,7 +19,7 @@ const cheapest = Math.min(...cars.map((c) => c.dayRate))
 function Search() {
   const { draft, update } = useStore()
   return (
-    <form className="search glass" onSubmit={(e) => { e.preventDefault(); go(draft.occasion ? `cars-${draft.occasion}` : 'cars') }}>
+    <form className="search" onSubmit={(e) => { e.preventDefault(); go(draft.occasion ? `cars-${draft.occasion}` : 'cars') }}>
       <label>Occasion
         <select id="home-occasion" value={draft.occasion ?? ''} onChange={(e) => update({ occasion: (e.target.value || null) as OccasionId | null })}>
           <option value="">Any occasion</option>
@@ -139,11 +139,11 @@ export function Home() {
   return (
     <>
       <section className="hero">
+        <HeroVideo />
         <div className="hero-text">
           <h1>Your car and driver for the big day</h1>
           <p>Mercedes, Bentley, <span className="keep">Rolls-Royce</span> and more, driven to your door in {city}. Pick a date and see what is free.</p>
         </div>
-        <img src={hero} alt="A driver in a grey suit holding an umbrella and opening the back door of a black Mercedes" />
         <Search />
       </section>
       <dl className="wrap promise">

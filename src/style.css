@@ -90,12 +90,24 @@ input[type=radio], input[type=checkbox] { width: 22px; height: 22px; margin: 0; 
 input[type=range] { width: 100%; height: 44px; accent-color: var(--red); }
 
 /* Home */
-.hero { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); padding-left: var(--edge); }
-.hero-text { padding: 40px 44px 130px 0; display: grid; gap: 20px; align-content: center; }
+.hero { position: relative; isolation: isolate; display: grid; align-items: center; min-height: clamp(520px, 47vw, 720px); padding: 0 var(--edge); background: #1f1715; color: #fff; }
+.hero-text { padding: 48px 0 124px; display: grid; gap: 20px; max-width: 640px; }
 .hero h1 { font-size: var(--hero); line-height: .98; letter-spacing: -.038em; }
+/* its empty space must not cover the pause button */
+.hero-text { pointer-events: none; }
+.hero-text > * { pointer-events: auto; }
 .hero-text p { font-size: var(--md); line-height: 1.5; max-width: 36ch; }
-.hero img { width: 100%; height: clamp(440px, 43vw, 640px); object-fit: cover; object-position: 60% 50%; }
-.search { position: absolute; left: var(--edge); right: var(--edge); bottom: -46px; z-index: 2; border-radius: 14px; box-shadow: 0 16px 40px #3a241a2e; padding: 20px 22px 24px; display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; align-items: end; gap: 16px; }
+.hero-video, .hero-video :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hero-video { z-index: -1; overflow: hidden; }
+.hero-video :is(img, video) { object-fit: cover; object-position: 60% 0; }
+.hero-video video { opacity: 0; transition: opacity .6s; }
+.hero-video video.on { opacity: 1; }
+/* Darkens the side the words sit on, so they stay readable over every shot */
+.hero-video::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #140d0be0, #140d0bb3 38%, #140d0b33 72%, #140d0b1a); }
+.hero-video button { position: absolute; z-index: 1; top: 20px; right: 28px; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #ffffff80; border-radius: 50%; background: #140d0b80; color: #fff; cursor: pointer; }
+.hero-video button:hover { background: #140d0bcc; }
+.hero-video button:focus-visible { outline-color: #fff; }
+.search { background: #fffdf8eb; border: 1px solid #fff; color: var(--ink); position: absolute; left: var(--edge); right: var(--edge); bottom: -46px; z-index: 2; border-radius: 14px; box-shadow: 0 16px 40px #3a241a2e; padding: 20px 22px 24px; display: grid; grid-template-columns: 1.3fr 1fr 1fr auto; align-items: end; gap: 16px; }
 .promise { grid-template-columns: repeat(4, auto); justify-content: space-between; padding-top: 92px; padding-bottom: 20px; }
 .promise dt { color: var(--muted); font-size: var(--sm); }
 .promise dd { font-size: var(--lg); font-weight: 700; line-height: 1.25; letter-spacing: -.018em; }
@@ -334,10 +346,13 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
   header .browse { display: none; }
   .main-menu { width: calc(100% - 24px); bottom: max(12px, env(safe-area-inset-bottom)); }
   .main-menu a { flex: 1; flex-direction: column; gap: 3px; height: 54px; padding: 0 4px; justify-content: center; font-size: var(--xs); }
-  .hero { grid-template-columns: minmax(0, 1fr); padding: 0; }
-  .hero-text { padding: 26px var(--gutter) 22px; gap: 12px; }
+  .hero { min-height: 0; padding: 0; background: linear-gradient(#1f1715 calc(100% - 70px), var(--bg) 0); }
+  .hero-text { padding: 210px var(--gutter) 58px; gap: 10px; max-width: none; }
   .hero-text p { font-size: var(--base); }
-  .hero img { height: 250px; }
+  .hero-video { bottom: auto; height: calc(100% - 228px); }
+  .hero-video :is(img, video) { object-position: 50% 0; }
+  .hero-video::after { background: linear-gradient(#140d0b1a 25%, #140d0bd9 78%); }
+  .hero-video button { top: 14px; right: var(--gutter); }
   .search { position: relative; left: 0; bottom: 0; margin: -34px var(--gutter) 0; right: 0; padding: 16px; gap: 12px; }
   .search > :first-child, .search .button { grid-column: 1 / -1; }
   .promise { grid-template-columns: 1fr 1fr; padding-top: 28px !important; gap: 16px; }

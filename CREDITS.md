@@ -12,7 +12,6 @@ Every photo is from Pexels, cropped:
 - `range-rover-front.jpg`: https://www.pexels.com/photo/luxury-suv-modern-range-rover-vogue-in-urban-setting-36646943/
 - `range-rover-rear.jpg`: https://www.pexels.com/photo/sleek-range-rover-suv-on-urban-street-36646945/
 - `v-class-front.jpg`: https://www.pexels.com/photo/black-mercedes-v-class-parked-by-the-sidewalk-with-the-side-door-open-17455633/
-- `hero-driver.jpg`: https://www.pexels.com/photo/8425046/
 - `driver-door.jpg`: https://www.pexels.com/photo/8425056/
 - `sclass-studio.jpg`: https://www.pexels.com/photo/18369292/
 - `sclass-studio-high.jpg`: https://www.pexels.com/photo/18369291/
@@ -27,6 +26,14 @@ Every photo is from Pexels, cropped:
 - `x-decor.jpg`: https://www.pexels.com/photo/37828110/
 - `x-champagne.jpg`: https://www.pexels.com/photo/6960140/
 - `x-photo.jpg`: https://www.pexels.com/photo/15380336/
+
+## Home page video
+
+`src/video/` is cut from three free Pexels videos by Pavel Danilyuk:
+
+- https://www.pexels.com/video/man-wearing-a-gray-suit-waiting-outside-his-car-8344923/
+- https://www.pexels.com/video/a-man-getting-out-of-a-luxury-car-8344926/
+- https://www.pexels.com/video/a-man-opening-the-car-door-for-his-boss-8344927/
 
 ## Glass buttons
 
