@@ -105,6 +105,7 @@ export function CarDetails({ car }: { car: Car }) {
           <p>{occasions.filter((o) => car.occasions.includes(o.id)).map((o) => o.name).join(', ')}</p>
           <h2>Rental company</h2>
           <p><a href={`#company-${company.id}`}>{company.name}</a> in {company.city}. {company.about} This car can only be booked in {company.city}.</p>
+          {company.checked && <p className="notice"><b>Checked by ZheeRentals.</b> We looked up this company's registration, spoke to the people who run it, and matched this car's number plate.</p>}
         </div>
         <aside className="summary buy">
           <p className="price"><b>{naira(car.dayRate)}</b> a day</p>

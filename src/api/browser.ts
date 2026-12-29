@@ -1,7 +1,7 @@
 import { blockedWindow, canCancel, clashes, passwordOk, PASSWORD_RULE, readAccount, readBooking, type Booking, type Slot } from '../../shared/booking.ts'
 import { addDays, firstDate, fromKey, toKey } from '../../shared/dates.ts'
 import { findOffered } from '../../shared/catalog.ts'
-import { maxCars, photoAlt, readCar, readCompany, type OwnCar, type OwnCompany } from '../../shared/company.ts'
+import { maxCars, photoAlt, readCar, readCompany, readProof, type OwnCar, type OwnCompany } from '../../shared/company.ts'
 import { ApiError, nobody, type Api, type Profile } from './types.ts'
 
 // Stands in for the server in the preview build. It follows the same rules but
@@ -110,7 +110,8 @@ export const browserApi: Api = {
     if (taken(s).some((b) => b.carId === input.carId && clashes(b, input)))
       throw new ApiError(409, 'Someone has just booked this car for that time. Choose another time or car.')
     const number = `ZR${input.date.slice(2, 4)}${String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0')}`
-    const booking: Booking = { ...input, number, status: 'confirmed' }
+    const real = showing(s).find((o) => o.car.id === input.carId)
+    const booking: Booking = { ...input, ...(real && { companyPhone: real.company.phone, plate: real.car.plate }), number, status: 'confirmed' }
     m.bookings.unshift(booking)
     write(s)
     return booking
@@ -131,7 +132,7 @@ export const browserApi: Api = {
   async saveCompany(raw) {
     const s = read(), m = signedIn(s), input = readCompany({ ...raw, city: m.company?.city ?? raw.city })
     if (typeof input === 'string') throw new ApiError(400, input)
-    m.company = { id: m.company?.id ?? `own-${shortId()}`, status: 'live', ...input }
+    m.company = { id: m.company?.id ?? `own-${shortId()}`, status: 'live', checked: true, note: '', proof: m.company?.proof ?? { cac: '', legalName: '', address: '', contact: '' }, ...input }
     write(s)
     return garage(s)
   },
@@ -141,7 +142,7 @@ export const browserApi: Api = {
     if (!m.company) throw new ApiError(404, 'Add your company first.')
     const cars = m.cars ??= [], old = cars.find((c) => c.id === id)
     if (!old && cars.length >= maxCars('live')) throw new ApiError(409, `You can list up to ${maxCars('live')} cars.`)
-    const car: OwnCar = { ...input, id: old?.id ?? `own-${shortId()}`, company: m.company.id, hidden: old?.hidden ?? false, photos: input.photos.map((src, i) => ({ src, alt: photoAlt(input, i) })) }
+    const car: OwnCar = { ...input, id: old?.id ?? `own-${shortId()}`, company: m.company.id, hidden: old?.hidden ?? false, checked: true, photos: input.photos.map((src, i) => ({ src, alt: photoAlt(input, i) })) }
     m.cars = old ? cars.map((c) => (c === old ? car : c)) : [...cars, car]
     write(s)
   },
@@ -158,5 +159,12 @@ export const browserApi: Api = {
     write(s)
   },
   async applicants() { return [] },
-  async setLive() {},
+  async saveProof(raw) {
+    const s = read(), m = signedIn(s), proof = readProof({ ...raw })
+    if (typeof proof === 'string') throw new ApiError(400, proof)
+    if (m.company) m.company.proof = proof
+    write(s)
+  },
+  async review() {},
+  async checkCar() {},
 }

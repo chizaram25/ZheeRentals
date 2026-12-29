@@ -47,6 +47,7 @@ const questions = [
   ['Why is a car unavailable when its booking has finished?', `The company keeps each car back for ${TURNAROUND_HOURS} hours after a hire to clean it and drive it back.`],
   ['Where do you pick up?', `${cities.map((c) => `In ${c.name}: ${c.areas.join(', ')}.`).join(' ')} Choose your area when you book.`],
   ['How can my rental company join?', 'Sign out, then choose Are you a car rental company on the start page. You get a dashboard to add your cars and see your bookings. We check each new company before customers can see it.'],
+  ['How do I know a company is real?', 'Companies marked Checked have been looked up in the CAC register, called, and seen in person or on video. We match each car to its number plate too. Your booking shows the plate, so check it before you get in. If anything looks wrong, do not pay, and do not get in.'],
   ['How do I pay?', 'You can choose card, bank transfer or cash to the driver. Payment is a demo in this project, so no money is ever taken.'],
 ]
 

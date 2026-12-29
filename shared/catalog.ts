@@ -59,7 +59,7 @@ export const areas = cities.flatMap((c) => c.areas)
 export const cityOf = (area: string) => cities.find((c) => c.areas.includes(area)) ?? cities[0]
 
 /** `area` is where the company keeps its cars. */
-export interface Company { id: string; name: string; city: string; area: string; about: string }
+export interface Company { id: string; name: string; city: string; area: string; about: string; /** Set once the site owner has checked it. */ checked?: boolean }
 
 // Made-up samples. Real companies join through the site and live in the database (server/companies.ts).
 export const companies: Company[] = [

@@ -22,6 +22,7 @@ const Facts = ({ b }: { b: Booking }) => (
   <dl>
     <div><dt>Rental company</dt><dd>{booked(b).company}</dd></div>
     {b.companyPhone && <div><dt>Company phone</dt><dd><a href={`tel:${b.companyPhone.replace(/[^+\d]/g, '')}`}>{b.companyPhone}</a></dd></div>}
+    {b.plate && <div><dt>Number plate</dt><dd>{b.plate}</dd></div>}
     <div><dt>Occasion</dt><dd>{findOccasion(b.occasion)?.name}</dd></div>
     <div><dt>Date</dt><dd>{longDate(b.date)}</dd></div>
     <div><dt>Pickup time</dt><dd>{clock(b.time)}, {findDuration(b.duration).name.toLowerCase()}</dd></div>

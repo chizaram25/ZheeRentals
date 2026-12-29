@@ -1,3 +1,4 @@
+import { seenAs } from '../../shared/company.ts'
 import { ApiError, type Api } from './types.ts'
 
 async function call(method: string, path: string, body?: unknown) {
@@ -36,5 +37,7 @@ export const serverApi: Api = {
   hideCar: (id, hidden) => call('POST', `/company/cars/${id}/hidden`, { hidden }),
   deleteCar: (id) => call('POST', `/company/cars/${id}/delete`),
   applicants: () => call('GET', '/owner/companies'),
-  setLive: (id, live) => call('PUT', `/owner/companies/${id}`, { status: live ? 'live' : 'paused' }),
+  saveProof: (input) => call('PUT', '/company/proof', input),
+  review: (company, change) => call('PUT', `/owner/companies/${company.id}`, { ...change, seen: seenAs(company) }),
+  checkCar: (car, checked) => call('PUT', `/owner/cars/${car.id}`, { checked, plate: car.plate }),
 }

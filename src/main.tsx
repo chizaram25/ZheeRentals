@@ -33,7 +33,7 @@ const companyMenu: typeof menu = [
 ]
 
 /** The menu item to light up for a page. */
-const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|companies-waiting)/.test(route) ? 'profile' : /^my-company-(new-car|car-)/.test(route) ? 'my-company-cars' : route)
+const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|companies-waiting)/.test(route) ? 'profile' : /^my-company-(new-car|car-)/.test(route) ? 'my-company-cars' : route === 'my-company-verify' ? 'my-company' : route)
 
 function Page({ route }: { route: string }) {
   const { ready, user } = useStore()

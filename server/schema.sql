@@ -83,3 +83,13 @@ CREATE TABLE IF NOT EXISTS car_photos (
 CREATE INDEX IF NOT EXISTS car_photos_by_car ON car_photos (car_id, position);
 
 CREATE INDEX IF NOT EXISTS bookings_by_car ON bookings (car_id);
+
+-- What the site owner checks before customers can see a company or a car.
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS cac text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS legal_name text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS address text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS contact text NOT NULL DEFAULT '';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS checks text[] NOT NULL DEFAULT '{}';
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS note text NOT NULL DEFAULT '';
+ALTER TABLE cars ADD COLUMN IF NOT EXISTS plate text NOT NULL DEFAULT '';
+ALTER TABLE cars ADD COLUMN IF NOT EXISTS checked boolean NOT NULL DEFAULT false;

@@ -6,7 +6,7 @@ import { canCancel, clashes, type Booking } from '../shared/booking.ts'
 import abuja from './map/areas/abuja.json'
 import lagos from './map/areas/lagos.json'
 import portHarcourt from './map/areas/port-harcourt.json'
-import { readCar, readCompany } from '../shared/company.ts'
+import { readCar, readCompany, readProof } from '../shared/company.ts'
 import { track } from '../shared/tracking.ts'
 import { missingStep, emptyDraft } from './store'
 
@@ -91,12 +91,17 @@ describe('cities', () => {
 })
 
 describe('what a company sends', () => {
-  const car = { name: 'Toyota Prado', body: 'SUV', seats: 7, dayRate: 280000, blurb: 'Silver, with three rows of seats.', features: [' Air conditioning ', ''], occasions: ['vip', 'nonsense'], photos: ['data:image/jpeg;base64,/9j/4AAQ'] }
-  it('is tidied', () => expect(readCar(car)).toMatchObject({ features: ['Air conditioning'], occasions: ['vip'] }))
+  const car = { name: 'Toyota Prado', body: 'SUV', seats: 7, dayRate: 280000, blurb: 'Silver, with three rows of seats.', features: [' Air conditioning ', ''], occasions: ['vip', 'nonsense'], photos: ['data:image/jpeg;base64,/9j/4AAQ'], plate: 'kja 123 ab' }
+  it('is tidied', () => expect(readCar(car)).toMatchObject({ features: ['Air conditioning'], occasions: ['vip'], plate: 'KJA-123AB' }))
   it('is refused when something is missing or wrong', () => {
-    for (const bad of [{ name: '' }, { body: 'Tank' }, { seats: 0 }, { seats: 2.5 }, { dayRate: 100 }, { dayRate: 'free' }, { blurb: '' }, { occasions: [] }, { photos: [] },
+    for (const bad of [{ name: '' }, { plate: '' }, { plate: '12' }, { body: 'Tank' }, { seats: 0 }, { seats: 2.5 }, { dayRate: 100 }, { dayRate: 'free' }, { blurb: '' }, { occasions: [] }, { photos: [] },
       { photos: Array(4).fill(car.photos[0]) }, { photos: ['data:image/svg+xml;base64,PHN2Zz4='] }, { photos: ['data:image/jpeg;base64,PHN2Zz4='] }, { photos: [`data:image/jpeg;base64,/9j/${'A'.repeat(600000)}`] }])
       expect(typeof readCar({ ...car, ...bad }), JSON.stringify(bad).slice(0, 80)).toBe('string')
+  })
+  it('needs a real-looking CAC number', () => {
+    const proof = { cac: 'bn-123456', legalName: 'Test Cars', address: '1 Sample Road', contact: 'Test Manager' }
+    expect(readProof(proof)).toMatchObject({ cac: 'BN123456' })
+    for (const cac of ['', '1234567', 'RC12', 'XX1234567']) expect(typeof readProof({ ...proof, cac }), cac).toBe('string')
   })
   it('keeps a company in an area of its own city', () => {
     const company = { name: 'Test Cars', city: 'Abuja', area: 'Jabi', phone: '08031234567', about: 'Cars for every occasion.' }

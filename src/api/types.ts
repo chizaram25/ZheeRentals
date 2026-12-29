@@ -1,6 +1,6 @@
 import type { Booking, BookingInput, Slot, User } from '../../shared/booking.ts'
 import type { Company } from '../../shared/catalog.ts'
-import type { Applicant, CarInput, CompanyInput, Garage, ListedCar } from '../../shared/company.ts'
+import type { Applicant, CarInput, CheckId, CompanyInput, Garage, ListedCar, OwnCar, OwnCompany, Proof } from '../../shared/company.ts'
 
 /** `company` is the name of the rental company the person runs, if any. `owner` may approve companies. */
 export interface Profile { user: User | null; favourites: string[]; company: string | null; owner: boolean }
@@ -29,7 +29,10 @@ export interface Api {
   hideCar(id: string, hidden: boolean): Promise<void>
   deleteCar(id: string): Promise<void>
   applicants(): Promise<Applicant[]>
-  setLive(companyId: string, live: boolean): Promise<void>
+  saveProof(input: Proof): Promise<void>
+  /** The site owner's checks. */
+  review(company: OwnCompany, change: { checks?: CheckId[]; note?: string; status?: 'live' | 'paused' }): Promise<void>
+  checkCar(car: OwnCar, checked: boolean): Promise<void>
 }
 
 /** An error with a message that is safe to show to the visitor. */

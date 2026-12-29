@@ -408,9 +408,17 @@ fieldset > small { color: var(--muted); font-size: var(--xs); }
 .buy-preview .picture { border-radius: var(--radius); background: var(--tint); }
 .buy-preview .rates { grid-template-columns: minmax(0, 1fr); border: 0; gap: 6px; }
 .buy-preview .rates div { padding: 0 !important; border: 0; }
-.applicant ul { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }
-.applicant li { display: grid; gap: 2px; align-content: start; font-size: var(--sm); }
-.applicant .picture { border-radius: var(--radius); }
+.applicant .plates { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+.plates li { display: grid; gap: 4px; align-content: start; font-size: var(--sm); }
+.plates .picture { border-radius: var(--radius); }
+.applicant .error ul { padding-left: 20px; font-weight: 500; }
+.checks label, .plates label { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; font-weight: 500; cursor: pointer; }
+.checks label + label { border-top: 1px solid var(--line); }
+.checks a { display: block; width: fit-content; padding: 4px 0; color: var(--red); }
+.todo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.todo p { flex: 1 1 300px; }
+.who em { display: inline-flex; align-items: center; gap: 4px; margin-left: 10px; vertical-align: middle; color: #1c6b3a; font: 600 var(--xs)/1.4 var(--text); letter-spacing: 0; }
+.who em .icon, .company > h3 .who em .icon { width: 15px; height: 15px; transform: none; }
 
 /* Full-page messages */
 .empty { max-width: 480px; margin: 0 auto; padding: 88px 16px; display: grid; gap: 16px; justify-items: center; text-align: center; }

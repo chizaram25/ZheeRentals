@@ -5,9 +5,9 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import { blockedWindow, canCancel, passwordOk, PASSWORD_RULE, readAccount, readBooking, readSlot, type Booking } from '../shared/booking.ts'
 import { cityOf } from '../shared/catalog.ts'
-import { maxCars, readCar, readCompany, type CompanyStatus, type Garage } from '../shared/company.ts'
+import { allChecked, checks as allChecks, maxCars, readCar, readCompany, readProof, type Garage } from '../shared/company.ts'
 import { naira } from '../shared/pricing.ts'
-import { addCar, carsOfCompany, catalogue, companyOfUser, hasHires, offered, saveCompany, toOwnCompany, updateCar } from './companies.ts'
+import { addCar, applicants, carsOfCompany, catalogue, checkAgain, companyOfUser, hasHires, offered, saveCompany, saveProof, updateCar } from './companies.ts'
 import type { Db } from './db.ts'
 import { checkPassword, dummyHash, hashPassword, hashToken, newToken } from './passwords.ts'
 
@@ -75,9 +75,11 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     }
   }
 
-  const toBooking = (r: any): Booking => ({ ...r.details, number: r.number, carId: r.car_id, total: r.total, status: r.status, ...(r.company_phone && { companyPhone: r.company_phone }) })
-  /** Bookings with the phone number of the company, when it is a real one. */
-  const BOOKINGS = `SELECT b.*, o.phone AS company_phone FROM bookings b LEFT JOIN cars c ON c.id = b.car_id LEFT JOIN companies o ON o.id = c.company_id`
+  const toBooking = (r: any): Booking => ({ ...r.details, number: r.number, carId: r.car_id, total: r.total, status: r.status, ...(r.company_phone && { companyPhone: r.company_phone }), ...(r.plate && { plate: r.plate }) })
+  /** Bookings with the company's phone number and the number plate, when the company is a real one. */
+  const BOOKINGS = `SELECT b.*, o.phone AS company_phone, c.plate FROM bookings b LEFT JOIN cars c ON c.id = b.car_id LEFT JOIN companies o ON o.id = c.company_id`
+
+  const fullBooking = async (number: string) => toBooking((await db.query(`${BOOKINGS} WHERE b.number = $1`, [number])).rows[0])
 
   app.get('/api/me', async (c) => {
     const user = await account(c)
@@ -190,7 +192,7 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
           `INSERT INTO bookings (number, user_id, car_id, blocked, total, details, city)
            VALUES ($1, $2, $3, tstzrange($4::timestamptz, $5::timestamptz), $6, $7::jsonb, $8) RETURNING *`,
           [number, user.id, carId, from.toISOString(), to.toISOString(), total, JSON.stringify(details), cityOf(input.area).name])
-        return c.json(toBooking(rows[0]), 201)
+        return c.json(await fullBooking(rows[0].number), 201)
       } catch (e) {
         if (code(e) === '23P01') return fail(409, 'Someone has just booked this car for that time. Choose another time or car.')
         // 23505: the number is taken, so draw another. 40P01: two people collided, so try again.
@@ -204,8 +206,8 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     const { rows } = await db.query(`SELECT * FROM bookings WHERE number = $1 AND user_id = $2`, [c.req.param('number'), user.id])
     if (!rows[0]) return fail(404, 'No such booking.')
     if (!canCancel(toBooking(rows[0]))) return fail(409, 'Bookings can be cancelled online up to 48 hours before pickup.')
-    const done = await db.query(`UPDATE bookings SET status = 'cancelled' WHERE number = $1 RETURNING *`, [rows[0].number])
-    return c.json(toBooking(done.rows[0]))
+    await db.query(`UPDATE bookings SET status = 'cancelled' WHERE number = $1`, [rows[0].number])
+    return c.json(await fullBooking(rows[0].number))
   })
 
   /** Real companies and their cars. The samples come with the site itself. */
@@ -237,7 +239,15 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     const input = readCompany(old ? { ...raw, city: old.city } : raw)
     if (typeof input === 'string') return fail(400, input)
     await saveCompany(db, user.id, input)
+    if (old && (old.name !== input.name || old.phone !== input.phone)) await checkAgain(db, old.id)
     return c.json(await garage(user.id))
+  })
+
+  app.put('/api/company/proof', async (c) => {
+    const company = await ownCompany(c), proof = readProof(await body(c))
+    if (typeof proof === 'string') return fail(400, proof)
+    await saveProof(db, company.id, proof)
+    return c.json({ ok: true })
   })
 
   app.post('/api/company/cars', async (c) => {
@@ -273,16 +283,33 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
 
   app.get('/api/owner/companies', async (c) => {
     await asOwner(c)
-    const { rows } = await db.query(`SELECT o.*, u.email FROM companies o JOIN users u ON u.id = o.user_id ORDER BY o.created_at DESC`)
-    return c.json(await Promise.all(rows.map(async (r) => ({ company: toOwnCompany(r), email: r.email, cars: await carsOfCompany(db, r.id) }))))
+    return c.json(await applicants(db))
   })
 
+  /** Saves the owner's checks, or the note for the company, or puts it on or off the site. */
   app.put('/api/owner/companies/:id', async (c) => {
     await asOwner(c)
-    const status = (await body(c)).status as CompanyStatus
-    if (status !== 'live' && status !== 'paused') return fail(400, 'Choose live or paused.')
-    const { rows } = await db.query(`UPDATE companies SET status = $2 WHERE id = $1 RETURNING id`, [c.req.param('id'), status])
-    return rows[0] ? c.json({ ok: true }) : fail(404, 'No such company.')
+    const raw = await body(c), id = c.req.param('id')
+    const { rows: [old] } = await db.query(`SELECT * FROM companies WHERE id = $1`, [id])
+    if (!old) return fail(404, 'No such company.')
+    const wanted = raw.checks
+    const done: string[] = Array.isArray(wanted) ? allChecks.map((x) => x.id).filter((x) => wanted.includes(x)) : old.checks
+    const note = typeof raw.note === 'string' ? raw.note.trim().slice(0, 300) : old.note
+    let status = raw.status === 'live' || raw.status === 'paused' ? raw.status : old.status
+    if (raw.status === 'live' && (!old.cac || !allChecked(done))) return fail(409, 'Finish every check before you approve this company.')
+    if (status === 'live' && !allChecked(done)) status = 'waiting' // a check was taken back
+    // Only if the company has not changed its details since the owner looked at them.
+    const { rows } = await db.query(`UPDATE companies SET status = $2, checks = $3, note = $4
+      WHERE id = $1 AND ($5::text IS NULL OR concat_ws('|', name, phone, cac, legal_name, address, contact) = $5::text) RETURNING id`,
+      [id, status, done, note, typeof raw.seen === 'string' ? raw.seen : null])
+    return rows[0] ? c.json({ ok: true }) : fail(409, 'The company has just changed its details. Look at them again first.')
+  })
+
+  app.put('/api/owner/cars/:id', async (c) => {
+    await asOwner(c)
+    const { checked, plate } = await body(c)
+    const { rows } = await db.query(`UPDATE cars SET checked = $2 WHERE id = $1 AND plate = $3 AND plate <> '' RETURNING id`, [c.req.param('id'), checked === true, String(plate ?? '')])
+    return rows[0] ? c.json({ ok: true }) : fail(409, 'The number plate has just changed. Look at the car again first.')
   })
 
   app.get('/api/health', async (c) => {

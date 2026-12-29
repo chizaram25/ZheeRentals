@@ -28,6 +28,8 @@ export interface Booking extends BookingInput {
   carName?: string
   companyName?: string
   companyPhone?: string
+  /** So the customer can tell the right car has come. */
+  plate?: string
 }
 export interface User { name: string; email: string }
 

@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { CarInput, CompanyInput } from '../shared/company.ts'
+import type { CarInput, CompanyInput, OwnCar, Proof } from '../shared/company.ts'
 import { validPhone, type Booking, type BookingInput, type User } from '../shared/booking.ts'
 import { firstDate, lastDate } from '../shared/dates.ts'
 import { api, ApiError, nobody, type Profile } from './api/index.ts'
@@ -159,7 +159,9 @@ function useStoreValue() {
     hideCar: async (id: string, hidden: boolean) => { await guarded(api.hideCar(id, hidden)); await refresh() },
     deleteCar: async (id: string) => { await guarded(api.deleteCar(id)); await refresh() },
     loadApplicants: () => guarded(api.applicants()),
-    setLive: async (id: string, live: boolean) => { await guarded(api.setLive(id, live)); await refresh() },
+    saveProof: (input: Proof) => guarded(api.saveProof(input)),
+    review: async (...change: Parameters<typeof api.review>) => { await guarded(api.review(...change)); await refresh() },
+    checkCar: async (car: OwnCar, checked: boolean) => { await guarded(api.checkCar(car, checked)); await refresh() },
   }
 }
 

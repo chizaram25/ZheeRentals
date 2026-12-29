@@ -149,7 +149,9 @@ it('saves favourites to the account', async () => {
 describe('rental companies', () => {
   const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=='
   const details = { name: 'Test Prestige Cars', city: 'Abuja', area: 'Jabi', phone: '0803 000 0000', about: 'Cars for every occasion.' }
-  const prado = (over = {}) => ({ name: 'Toyota Prado', body: 'SUV', seats: 7, dayRate: 300000, blurb: 'Silver, with three rows of seats.', features: [], occasions: ['vip', 'wedding'], photos: [JPEG], ...over })
+  const prado = (over = {}) => ({ name: 'Toyota Prado', body: 'SUV', seats: 7, dayRate: 300000, blurb: 'Silver, with three rows of seats.', features: [], occasions: ['vip', 'wedding'], photos: [JPEG], plate: 'kja 123 ab', ...over })
+  const proof = { cac: 'rc 1234567', legalName: 'Test Prestige Limited', address: '1 Sample Road, Jabi', contact: 'Test Manager' }
+  const ALL = ['cac', 'phone', 'identity', 'place']
   const owner = browser()
   beforeAll(async () => { await owner('POST', '/signup', { name: 'Site Owner', email: 'owner@example.com', password: 'long enough' }) })
 
@@ -158,7 +160,12 @@ describe('rental companies', () => {
     const m = await member()
     const { company } = (await m.call('PUT', '/company', { ...details, ...over })).data
     expect((await m.call('POST', '/company/cars', prado())).status).toBe(201)
-    if (status === 'live') await owner('PUT', `/owner/companies/${company.id}`, { status })
+    expect((await m.call('PUT', '/company/proof', proof)).status).toBe(200)
+    const added = (await m.call('GET', '/company')).data.cars[0]
+    if (status === 'live') {
+      expect((await owner('PUT', `/owner/companies/${company.id}`, { status, checks: ALL })).status).toBe(200)
+      expect((await owner('PUT', `/owner/cars/${added.id}`, { checked: true, plate: added.plate })).status).toBe(200)
+    }
     const car = (await m.call('GET', '/company')).data.cars[0]
     return { ...m, company, car }
   }
@@ -173,7 +180,12 @@ describe('rental companies', () => {
       expect([401, 403]).toContain((await someone('PUT', `/owner/companies/${company.id}`, { status: 'live' })).status)
       expect([401, 403]).toContain((await someone('GET', '/owner/companies')).status)
     }
-    expect((await owner('PUT', `/owner/companies/${company.id}`, { status: 'live' })).status).toBe(200)
+    expect((await owner('PUT', `/owner/companies/${company.id}`, { status: 'live' })).status).toBe(409) // nothing checked
+    expect((await owner('PUT', `/owner/companies/${company.id}`, { status: 'live', checks: ALL.slice(1) })).status).toBe(409)
+    expect((await owner('PUT', `/owner/companies/${company.id}`, { status: 'live', checks: ALL })).status).toBe(200)
+    expect(await shown(car.id)).toBe(false) // its number plate has not been checked
+    expect((await customer.call('PUT', `/owner/cars/${car.id}`, { checked: true, plate: car.plate })).status).toBe(403)
+    await owner('PUT', `/owner/cars/${car.id}`, { checked: true, plate: car.plate })
     expect(await shown(car.id)).toBe(true)
     expect((await customer.call('POST', '/bookings', hire(car.id, 100))).status).toBe(201)
     await owner('PUT', `/owner/companies/${company.id}`, { status: 'paused' })
@@ -186,7 +198,9 @@ describe('rental companies', () => {
     expect((await a.call('GET', '/company')).data.bookings).toMatchObject([{ number: data.number, phone: '0803 123 4567', address: '12 Sample Street' }])
     expect((await b.call('GET', '/company')).data.bookings).toEqual([])
     expect((await customer.call('GET', '/bookings')).data[0].companyPhone).toBe(details.phone)
-    expect(JSON.stringify((await browser()('GET', '/catalog')).data)).not.toContain(details.phone)
+    expect((await customer.call('GET', '/bookings')).data[0].plate).toBe('KJA-123AB')
+    const open = JSON.stringify((await browser()('GET', '/catalog')).data)
+    for (const secret of [details.phone, 'KJA-123AB', 'RC1234567', proof.address, proof.contact]) expect(open).not.toContain(secret)
   })
   it('only take bookings in their own city, one at a time', async () => {
     const { car } = await joined(), one = await member(), two = await member()
@@ -229,6 +243,35 @@ describe('rental companies', () => {
     expect((await call('POST', `/company/cars/${car.id}/delete`)).status).toBe(200)
     expect((await customer.call('GET', '/bookings')).data[0]).toMatchObject({ carName: 'Toyota Prado', companyName: details.name })
     expect((await call('POST', '/me/delete', { password: 'long enough' })).status).toBe(200)
+  })
+  it('are checked again after a change that matters', async () => {
+    const { call, car } = await joined(), state = async () => (await call('GET', '/company')).data
+    await call('PUT', `/company/cars/${car.id}`, prado({ dayRate: 310000 }))
+    expect(await shown(car.id)).toBe(true) // a new price is fine
+    await call('PUT', `/company/cars/${car.id}`, prado({ plate: 'ABC-999XY' }))
+    expect([(await state()).cars[0].checked, await shown(car.id)]).toEqual([false, false])
+    await owner('PUT', `/owner/cars/${car.id}`, { checked: true, plate: car.plate }) // the owner was looking at the old plate
+    expect(await shown(car.id)).toBe(false)
+    await call('PUT', '/company', { ...details, about: 'A new description of us.' })
+    expect((await state()).company.status).toBe('live')
+    await call('PUT', '/company', { ...details, phone: '0809 999 9999' })
+    expect((await state()).company.status).toBe('waiting')
+  })
+  it('cannot get out of being taken off the site', async () => {
+    const { call, company } = await joined()
+    await owner('PUT', `/owner/companies/${company.id}`, { status: 'paused' })
+    await call('PUT', '/company/proof', proof)
+    await call('PUT', '/company', { ...details, name: 'Another Name' })
+    expect((await call('GET', '/company')).data.company.status).toBe('paused')
+  })
+  it('show the owner copycats, and the company what the owner asked for', async () => {
+    const a = await joined('waiting'), b = await joined('waiting')
+    const seen = (await owner('GET', '/owner/companies')).data.find((x: any) => x.company.id === b.company.id)
+    expect(seen.warnings.some((w: string) => w.includes('same CAC number'))).toBe(true)
+    expect(seen.warnings.some((w: string) => w.includes('KJA-123AB is also listed by'))).toBe(true)
+    await owner('PUT', `/owner/companies/${a.company.id}`, { note: 'Send a clearer photo.' })
+    expect((await a.call('GET', '/company')).data.company.note).toBe('Send a clearer photo.')
+    expect((await owner('PUT', `/owner/companies/${a.company.id}`, { checks: ['cac'], seen: 'old details' })).status).toBe(409)
   })
   it('stay in the city they joined in, and list five cars until approved', async () => {
     const { call, company } = await joined('waiting')

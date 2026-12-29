@@ -33,7 +33,7 @@ function CompanyRow({ company, list, busy, start }: { company: Company; list: Ca
     <article className="company" ref={row}>
       <h3>
         <button type="button" aria-expanded={open} aria-controls={`cars-of-${company.id}`} onClick={() => setOpen(!open)}>
-          <span className="who"><b>{company.name}</b><span>{company.about}</span></span>
+          <span className="who"><b>{company.name}{company.checked && <em><Icon name="check" />Checked</em>}</b><span>{company.about}</span></span>
           <span className="peek" aria-hidden="true">{list.slice(0, 3).map((c) => <img key={c.id} loading="lazy" src={c.photos[0].src} alt="" />)}</span>
           <span className="offer"><b>{count(list.length, 'car', 'cars')}</b>
             <span>{busy.length > 0 && free.length < list.length ? `${free.length} free on your date` : `From ${naira(Math.min(...list.map((c) => c.dayRate)))} a day`}</span></span>

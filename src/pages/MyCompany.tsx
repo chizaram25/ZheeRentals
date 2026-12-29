@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { readAccount, type Booking } from '../../shared/booking.ts'
-import { MAX_FEATURES, MAX_PHOTOS, readCompany, splitBookings, type Applicant, type CarInput, type CompanyInput, type Garage, type OwnCar } from '../../shared/company.ts'
+import { allChecked, checks, MAX_FEATURES, MAX_PHOTOS, readCompany, splitBookings, type Applicant, type CarInput, type CheckId, type CompanyInput, type Garage, type OwnCar, type OwnCompany, type Proof } from '../../shared/company.ts'
 import { clock, lagosToday, longDate, shortDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { isPreview } from '../api/index.ts'
@@ -16,7 +16,7 @@ import { status } from './Bookings'
 const joining = [
   ['Your dashboard opens', 'It is only for your company, and only you can sign in to it.'],
   ['Add your cars', 'Photos, a day rate and the occasions each car is for.'],
-  ['We check your company', 'Customers can see your cars once it is approved.'],
+  ['We check your company', 'We look up your CAC number, call you, and match your number plates.'],
   ['Get bookings', 'See who booked, when, and where to pick them up.'],
 ]
 
@@ -144,6 +144,7 @@ export function MyCompany({ route }: { route: string }) {
   const { company, cars, bookings } = garage
   if (!company) return <Empty icon="car" title="Add your company first"><p>It takes a few minutes.</p><Button href="#join">Add my company</Button></Empty>
 
+  if (route === 'my-company-verify') return <Verify company={company} />
   if (route === 'my-company-new-car') return <CarForm key="new" />
   if (route.startsWith('my-company-car-')) {
     const car = cars.find((c) => `my-company-car-${c.id}` === route)
@@ -153,8 +154,11 @@ export function MyCompany({ route }: { route: string }) {
   return (
     <div className="wrap">
       <div className="head"><div>{title && <p className="muted">{company.name}</p>}<h1>{title ?? company.name}</h1>{!title && <p className="muted">Company dashboard, {company.area}, {company.city}</p>}</div>
-        {company.status === 'live' && cars.some((c) => !c.hidden) && <a href={`#company-${company.id}`}>See it as a customer</a>}</div>
-      {company.status === 'waiting' && <p className="notice"><b>Waiting for approval.</b> Customers can't see your company yet. You can add your cars now, so everything is ready.</p>}
+        {company.status === 'live' && cars.some((c) => !c.hidden && c.checked) && <a href={`#company-${company.id}`}>See it as a customer</a>}</div>
+      {company.note && <p className="error"><b>We need something from you.</b> {company.note}</p>}
+      {!company.proof.cac
+        ? <div className="notice todo"><p><b>Verify your company.</b> {company.status === 'live' ? 'Tell us your CAC number and who runs the company.' : 'Customers can\'t see your cars until we have checked that your company is real.'}</p><Button href="#my-company-verify">Verify my company</Button></div>
+        : company.status === 'waiting' && <p className="notice"><b>We are checking your company.</b> We will call {company.proof.contact}, so keep an ID and your car papers ready. <a href="#my-company-verify">Change what you sent</a></p>}
       {company.status === 'paused' && <p className="notice"><b>Not showing.</b> Your company has been taken off the site for now. Bookings already made still stand.</p>}
       {route === 'my-company-bookings' ? <Hires list={bookings} />
         : route === 'my-company-details' ? <Details company={company} onSaved={setGarage} />
@@ -171,7 +175,7 @@ const FirstCar = () => (
 /** The first thing a company sees: how it is doing, and what is next. */
 function Overview({ cars, bookings }: { cars: OwnCar[]; bookings: Booking[] }) {
   const { coming } = splitBookings(bookings, lagosToday()), next = coming[0]
-  const showing = cars.filter((c) => !c.hidden).length
+  const showing = cars.filter((c) => !c.hidden && c.checked).length
   if (!cars.length) return <FirstCar />
   return (
     <>
@@ -179,7 +183,7 @@ function Overview({ cars, bookings }: { cars: OwnCar[]; bookings: Booking[] }) {
         <div><dt>Bookings coming up</dt><dd>{coming.length}</dd></div>
         <div><dt>Worth in total</dt><dd>{naira(coming.reduce((sum, b) => sum + b.total, 0))}</dd></div>
         <div><dt>Next pickup</dt><dd>{next ? `${shortDate(next.date)}, ${clock(next.time)}` : 'None yet'}</dd></div>
-        <div><dt>{showing === cars.length ? 'Cars' : `Cars not hidden, of ${cars.length}`}</dt><dd>{showing}</dd></div>
+        <div><dt>{showing === cars.length ? 'Cars' : `Cars checked and showing, of ${cars.length}`}</dt><dd>{showing}</dd></div>
       </dl>
       <div className="actions"><Button href="#my-company-new-car"><Icon name="plus" />Add a car</Button><Button line href="#my-company-cars">Edit or delete cars</Button></div>
       <div className="head"><h2>Next bookings</h2>{bookings.length > 0 && <a href="#my-company-bookings">All bookings</a>}</div>
@@ -189,11 +193,53 @@ function Overview({ cars, bookings }: { cars: OwnCar[]; bookings: Booking[] }) {
   )
 }
 
-function Details({ company, onSaved }: { company: CompanyInput; onSaved: (g: Garage) => void }) {
+/** What we need to know to check that a company is real. */
+function Verify({ company }: { company: OwnCompany }) {
+  const { saveProof } = useStore()
+  const [form, setForm] = useState<Proof>(company.proof)
+  const { send, sending, setError, note } = useSending(async () => { await saveProof(form); go('my-company') })
+  const field = (id: keyof Proof, name: string, help: string, placeholder = '') => (
+    <label className="full">{name}<input id={`proof-${id}`} value={form[id]} placeholder={placeholder} maxLength={200} onChange={(e) => setForm({ ...form, [id]: e.target.value })} /><small>{help}</small></label>
+  )
+  return (
+    <div className="wrap join">
+      <div>
+        <a className="back" href="#my-company"><Icon name="back" />Dashboard</a>
+        <form className="panel company-form" onSubmit={send} onChange={() => setError('')} noValidate>
+          <h1>Verify your company</h1>
+          <p className="muted">Only the ZheeRentals team sees this.</p>
+          <div className="fields">
+            {field('cac', 'CAC registration number', 'RC for a company, BN for a business name.', 'RC1234567')}
+            {field('legalName', 'Name on the CAC certificate', 'It can be different from the name customers see.')}
+            {field('address', 'Office address', 'Where we can visit you.')}
+            {field('contact', 'Who should we speak to?', 'The owner or a manager. They need an ID when we call.')}
+          </div>
+          {company.status === 'live' && !isPreview && <p className="notice">If you change this, your cars are hidden until we have checked it again.</p>}
+          {note}
+          <Button wide disabled={sending}>{sending ? 'One moment…' : 'Send for checking'}</Button>
+        </form>
+      </div>
+      <div className="beside">
+        <h2>How we check</h2>
+        <ol className="joining">{howWeCheck.map(([what, how]) => <li key={what}><b>{what}</b><span>{how}</span></li>)}</ol>
+        <p className="notice"><b>Never send your NIN, BVN or bank PIN.</b> We do not ask for them, and we do not keep copies of your ID.</p>
+      </div>
+    </div>
+  )
+}
+
+const howWeCheck = [
+  ['Your registration', 'We look up your number in the public CAC register.'],
+  ['The people', 'We call you, and the contact person shows an ID.'],
+  ['The place and the cars', 'We visit, or you show us around on a video call.'],
+  ['Every number plate', 'We match each car to its papers. New cars are checked too.'],
+]
+
+function Details({ company, onSaved }: { company: OwnCompany; onSaved: (g: Garage) => void }) {
   const { signOut, user } = useStore()
   const [saved, setSaved] = useState(false)
-  return <div className="panel slim"><CompanyForm start={company} joined action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}
-    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#account-settings">Change password</a><button onClick={() => { signOut().then(() => go('welcome')) }}>Sign out</button></div></div>
+  return <div className="panel slim">{company.status === 'live' && !isPreview && <p className="muted">If you change the name or phone number, your cars are hidden until we have checked them again.</p>}<CompanyForm start={company} joined action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}
+    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#my-company-verify">Verification</a><a href="#account-settings">Change password</a><button onClick={() => { signOut().then(() => go('welcome')) }}>Sign out</button></div></div>
 }
 
 function Fleet({ cars, reload }: { cars: OwnCar[]; reload: () => void }) {
@@ -212,10 +258,10 @@ function Fleet({ cars, reload }: { cars: OwnCar[]; reload: () => void }) {
         {cars.map((c) => (
           <article className={c.hidden ? 'card booked' : 'card'} key={c.id}>
             <CarPicture car={c} />
-            {c.hidden && <span className="badge">Hidden</span>}
+            {(c.hidden || !c.checked) && <span className="badge">{c.hidden ? 'Hidden' : 'Being checked'}</span>}
             <div className="body">
               <h3>{c.name}</h3>
-              <p className="facts"><Icon name="seats" />{c.seats} seats</p>
+              <p className="facts"><Icon name="seats" />{c.seats} seats, {c.plate || 'add the number plate'}</p>
               <p className="price"><b>{naira(c.dayRate)}</b> a day</p>
               <div className="manage">
                 {error?.id === c.id && <p className="error" role="alert">{error.text}</p>}
@@ -292,19 +338,19 @@ function Photos({ list, onChange, onError }: { list: string[]; onChange: (next: 
   )
 }
 
-interface CarFields { name: string; body: BodyType | ''; seats: string; dayRate: string; blurb: string; features: string; occasions: OccasionId[]; photos: string[] }
+interface CarFields { name: string; body: BodyType | ''; seats: string; dayRate: string; plate: string; blurb: string; features: string; occasions: OccasionId[]; photos: string[] }
 
 function CarForm({ old }: { old?: OwnCar }) {
   const { saveCar } = useStore()
   const [form, setForm] = useState<CarFields>(old
     ? { ...old, seats: String(old.seats), dayRate: String(old.dayRate), features: old.features.join('\n'), photos: old.photos.map((p) => p.src) }
-    : { name: '', body: '', seats: '', dayRate: '', blurb: '', features: '', occasions: [], photos: [] })
+    : { name: '', body: '', seats: '', dayRate: '', plate: '', blurb: '', features: '', occasions: [], photos: [] })
   const set = (patch: Partial<CarFields>) => setForm((f) => ({ ...f, ...patch }))
   const [typing, setTyping] = useState(false) // commas only appear afterwards, so the cursor never jumps
   const rate = Number(form.dayRate.replace(/\D/g, ''))
   const { send, sending, setError, note } = useSending(async () => {
-    const { name, body, blurb, occasions, photos } = form
-    await saveCar({ name, body, blurb, occasions, photos, seats: Number(form.seats), dayRate: rate, features: form.features.split('\n') } as CarInput, old?.id)
+    const { name, body, blurb, occasions, photos, plate } = form
+    await saveCar({ plate, name, body, blurb, occasions, photos, seats: Number(form.seats), dayRate: rate, features: form.features.split('\n') } as CarInput, old?.id)
     go('my-company-cars')
   })
   return (
@@ -316,6 +362,7 @@ function CarForm({ old }: { old?: OwnCar }) {
           <Photos list={form.photos} onChange={(photos) => set({ photos })} onError={setError} />
           <div className="fields">
             <label className="full">Make and model<input id="car-name" maxLength={60} placeholder="Toyota Prado" value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+            <label className="full">Number plate<input id="car-plate" maxLength={12} autoCapitalize="characters" placeholder="KJA-123AB" value={form.plate} onChange={(e) => set({ plate: e.target.value })} /><small>We check it against the car's papers. Customers only see it after they book.</small></label>
             <label>Type<select id="car-body" value={form.body} onChange={(e) => set({ body: e.target.value as BodyType })}><option value="" disabled>Choose a type</option>{bodyTypes.map((b) => <option key={b}>{b}</option>)}</select></label>
             <label>Passenger seats<input id="car-seats" inputMode="numeric" maxLength={2} placeholder="4" value={form.seats} onChange={(e) => set({ seats: e.target.value.replace(/\D/g, '') })} /></label>
             <label className="full">Price for a full day, driver included<span className="money"><i>₦</i><input id="car-rate" inputMode="numeric" maxLength={12} placeholder="250,000" value={typing || !rate ? form.dayRate : rate.toLocaleString('en-US')}
@@ -350,30 +397,55 @@ const states: Record<string, string> = { waiting: 'Waiting for you', live: 'Show
 
 /** Where the site owner lets companies in. */
 export function Approve() {
-  const { user, owner, loadApplicants, setLive } = useStore()
+  const { user, owner, loadApplicants, review, checkCar } = useStore()
+  const [notes, setNotes] = useState<Record<string, string>>({})
   const [list, setList] = useState<Applicant[]>()
   const [error, setError] = useState('')
   const load = () => loadApplicants().then(setList, (e) => setError(problem(e)))
   useEffect(() => { if (owner) load() }, [owner])
   if (!user) return null
   if (!owner) return <Empty icon="profile" title="This page is for the site owner"><p>{isPreview ? 'Companies in this preview go live by themselves.' : 'Sign in with the owner\'s account to approve companies.'}</p><Button href="#home">Home</Button></Empty>
-  const change = (id: string, live: boolean) => { setError(''); setLive(id, live).then(load, (e) => setError(problem(e))) }
-  const row = ({ company, email, cars }: Applicant): ReactNode => (
-    <article className="summary applicant" key={company.id}>
-      <div><h2>{company.name}</h2><span className="muted">{states[company.status]}</span></div>
-      <p>{company.about}</p>
-      <p className="muted">{company.area}, {company.city}. <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>{company.phone}</a>, <a href={`mailto:${email}`}>{email}</a></p>
-      {cars.length ? <ul>{cars.map((c) => <li key={c.id}><CarPicture car={c} /><b>{c.name}</b><span>{naira(c.dayRate)} a day{c.hidden && ', hidden'}</span><span>{c.blurb}</span></li>)}</ul> : <p className="muted">No cars yet, so customers would not see it.</p>}
-      <div className="actions">{company.status === 'live'
-        ? <Button line onClick={() => change(company.id, false)}>Take off the site</Button>
-        : <Button onClick={() => change(company.id, true)}>Approve {company.name}</Button>}</div>
-    </article>
-  )
+  const act = (work: Promise<void>) => { setError(''); work.then(load, (e) => { setError(problem(e)); load(); scrollTo(0, 0) }) }
+  const row = ({ company, email, cars, checks: done, warnings }: Applicant): ReactNode => {
+    const { proof } = company, sent = !!proof.cac, note = notes[company.id] ?? company.note
+    const links: Partial<Record<CheckId, ReactNode>> = {
+      cac: <a href="https://search.cac.gov.ng" target="_blank" rel="noreferrer">Open the CAC register</a>,
+      phone: <a href={`tel:${company.phone.replace(/[^+\d]/g, '')}`}>Call {company.phone}</a>,
+    }
+    return (
+      <article className="summary applicant" key={company.id}>
+        <div><h2>{company.name}</h2><span className="muted">{company.status === 'waiting' && !sent ? 'Has not sent its details yet' : states[company.status]}</span></div>
+        <p>{company.about}</p>
+        {warnings.length > 0 && <div className="error"><b>Possible copycat</b><ul>{warnings.map((w) => <li key={w}>{w}.</li>)}</ul></div>}
+        <dl>
+          {sent && <><div><dt>CAC number</dt><dd>{proof.cac}</dd></div><div><dt>Registered name</dt><dd>{proof.legalName}</dd></div>
+            <div><dt>Office</dt><dd>{proof.address}, {company.city}</dd></div><div><dt>Contact person</dt><dd>{proof.contact}</dd></div></>}
+          <div><dt>Phone</dt><dd>{company.phone}</dd></div><div><dt>Email</dt><dd><a href={`mailto:${email}`}>{email}</a></dd></div>
+        </dl>
+        {sent && <fieldset><legend>Your checks</legend><div className="checks">
+          {checks.map((c) => <label key={c.id}><input type="checkbox" checked={done.includes(c.id)}
+            onChange={() => act(review(company, { checks: done.includes(c.id) ? done.filter((x) => x !== c.id) : [...done, c.id] }))} /><span>{c.name}{links[c.id]}</span></label>)}
+        </div></fieldset>}
+        <fieldset><legend>Cars</legend>
+          {cars.length ? <ul className="plates">{cars.map((c) => <li key={c.id}><CarPicture car={c} /><b>{c.name}</b><span>{c.plate || 'No number plate yet'}, {naira(c.dayRate)} a day{c.hidden && ', hidden'}</span>
+            <label><input type="checkbox" disabled={!c.plate} checked={c.checked} onChange={() => act(checkCar(c, !c.checked))} /><span>Plate matches the car and its papers</span></label></li>)}</ul> : <p className="muted">No cars yet.</p>}
+        </fieldset>
+        <label>Ask the company for something<textarea rows={2} maxLength={300} placeholder="They see this on their dashboard" value={note} onChange={(e) => setNotes({ ...notes, [company.id]: e.target.value })} /></label>
+        <div className="actions">
+          {note !== company.note && <Button line onClick={() => act(review(company, { note }))}>Save message</Button>}
+          {company.status === 'live'
+            ? <Button line onClick={() => act(review(company, { status: 'paused' }))}>Take off the site</Button>
+            : <Button disabled={!sent || !allChecked(done)} onClick={() => act(review(company, { status: 'live', note: '' }))}>Approve {company.name}</Button>}
+        </div>
+        {company.status !== 'live' && !allChecked(done) && sent && <p className="muted">Tick all four checks to approve it.</p>}
+      </article>
+    )
+  }
   return (
     <div className="wrap">
       <a className="back" href="#profile"><Icon name="back" />Profile</a>
       <h1>Companies that joined</h1>
-      <p className="lead">Check that each one is a real company before you approve it. Nobody has confirmed the phone number or email.</p>
+      <p className="lead">Do the checks yourself for each company. If you can, find its phone number somewhere else, such as its shop sign or website, and call that one. Don't keep copies of anyone's ID.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {list && !list.length && <p>No company has joined yet.</p>}
       {list && [...list].sort((a, b) => Number(b.company.status === 'waiting') - Number(a.company.status === 'waiting')).map(row)}
