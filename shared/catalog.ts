@@ -44,8 +44,14 @@ export const extras = [
 
 export type ExtraId = (typeof extras)[number]['id']
 
-export const city = 'Lagos'
-export const areas = ['Victoria Island', 'Ikoyi', 'Lekki Phase 1', 'Ikeja GRA', 'Surulere', 'Yaba', 'Maryland', 'Ajah']
+/** Each city keeps its own set of cars. No two cities share an area name, so an area is enough to know the city. */
+export const cities = [
+  { name: 'Lagos', areas: ['Victoria Island', 'Ikoyi', 'Lekki Phase 1', 'Ikeja GRA', 'Surulere', 'Yaba', 'Maryland', 'Ajah'] },
+  { name: 'Abuja', areas: ['Maitama', 'Asokoro', 'Wuse 2', 'Garki', 'Central Area', 'Jabi', 'Gwarinpa', 'Lugbe'] },
+  { name: 'Port Harcourt', areas: ['Old GRA', 'New GRA', 'D-Line', 'Rumuola', 'Ada George', 'Eliozu', 'Woji', 'Peter Odili Road'] },
+]
+export const areas = cities.flatMap((c) => c.areas)
+export const cityOf = (area: string) => cities.find((c) => c.areas.includes(area)) ?? cities[0]
 
 const all: OccasionId[] = ['wedding', 'graduation', 'vip', 'photoshoot']
 

@@ -23,14 +23,25 @@ CREATE TABLE IF NOT EXISTS favourites (
 CREATE TABLE IF NOT EXISTS bookings (
   number     text PRIMARY KEY,
   user_id    uuid NOT NULL REFERENCES users ON DELETE CASCADE,
+  city       text NOT NULL DEFAULT 'Lagos',
   car_id     text NOT NULL,
   blocked    tstzrange NOT NULL,
   status     text NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
   total      integer NOT NULL,
   details    jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  -- The database itself refuses two confirmed hires of one car that overlap.
-  CONSTRAINT one_hire_at_a_time EXCLUDE USING gist (car_id WITH =, blocked WITH &&) WHERE (status = 'confirmed')
+  -- Each city has its own cars. The database itself refuses two confirmed hires of one car that overlap.
+  CONSTRAINT one_hire_per_city_car EXCLUDE USING gist (city WITH =, car_id WITH =, blocked WITH &&) WHERE (status = 'confirmed')
 );
+
+-- Databases made when the site only served Lagos: every booking so far is a Lagos one.
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS city text NOT NULL DEFAULT 'Lagos';
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'one_hire_per_city_car' AND conrelid = 'bookings'::regclass) THEN
+    ALTER TABLE bookings ADD CONSTRAINT one_hire_per_city_car
+      EXCLUDE USING gist (city WITH =, car_id WITH =, blocked WITH &&) WHERE (status = 'confirmed');
+    ALTER TABLE bookings DROP CONSTRAINT IF EXISTS one_hire_at_a_time;
+  END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS bookings_by_user ON bookings (user_id, created_at DESC);

@@ -107,6 +107,17 @@ describe('bookings', () => {
     expect(await busy('12:00')).toEqual(['a8'])
     expect(await busy('18:00')).toEqual([])
   })
+  it('gives each city its own cars', async () => {
+    const { call } = await member(), at = (area: string) => call('POST', '/bookings', booking({ date: day(45), area }))
+    expect((await at('Ikoyi')).status).toBe(201)
+    expect((await at('Maitama')).status).toBe(201)
+    expect((await at('Old GRA')).status).toBe(201)
+    expect((await at('Garki')).status).toBe(409)
+    await call('POST', '/bookings', booking({ carId: 'a8', occasion: 'vip', date: day(45), area: 'Woji' }))
+    const busy = async (area: string) => (await call('GET', `/busy?${new URLSearchParams({ date: day(45), time: '10:00', duration: '3h', area })}`)).data.sort()
+    expect(await busy('Yaba')).toEqual(['s-class'])
+    expect(await busy('D-Line')).toEqual(['a8', 's-class'])
+  })
   it('refuses bad requests', async () => {
     const { call } = await member()
     for (const bad of [{ date: '2020-01-01' }, { date: 'x' }, { time: '03:00' }, { duration: '9h' }, { carId: 'tank' }, { phone: '12' }, { area: 'Mars' },

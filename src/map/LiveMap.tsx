@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import { cityOf } from '../data'
 import routes from './routes.json'
 
 const RED = '#c1121f', INK = '#1f1715'
@@ -9,7 +10,7 @@ const CAR = `<svg viewBox="0 0 24 44"><rect x="1" y="1" width="22" height="42" r
 type Point = [number, number]
 
 /** Space around the route, for the labels and the button. */
-const ROOM: L.FitBoundsOptions = { paddingTopLeft: [56, 96], paddingBottomRight: [56, 56], animate: false }
+const ROOM: L.FitBoundsOptions = { paddingTopLeft: [72, 96], paddingBottomRight: [72, 56], animate: false }
 
 /** The road from the garage, with how far along it each bend is. */
 function measure(points: Point[]) {
@@ -46,7 +47,7 @@ export default function LiveMap({ area, travelled, moving }: { area: string; tra
     L.control.zoom({ position: 'bottomleft' }).addTo(map)
     map.attributionControl.setPrefix(false)
     // Under the street map: the main roads we use, so the trip still makes sense if the street map can't load.
-    const roads = L.polyline(Object.values(routes) as Point[][], { color: '#fffefa', weight: 6, interactive: false }).addTo(map)
+    const roads = L.polyline(cityOf(area).areas.map((a) => routes[a as keyof typeof routes]) as Point[][], { color: '#fffefa', weight: 6, interactive: false }).addTo(map)
     const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map)
@@ -57,7 +58,8 @@ export default function LiveMap({ area, travelled, moving }: { area: string; tra
     const names = { permanent: true, className: 'map-name' }
     L.marker(road.points[0], { icon: place('from'), keyboard: false }).bindTooltip('ZheeRentals garage', { ...names, direction: 'top', offset: [0, -12] }).addTo(map)
     L.marker(road.points.at(-1)!, { icon: place('to'), keyboard: false }).bindTooltip(`Pickup in ${area}`, { ...names, direction: 'bottom', offset: [0, 12] }).addTo(map)
-    const car = L.marker(road.points[0], { icon: L.divIcon({ className: 'map-car', html: CAR, iconSize: [22, 40] }), zIndexOffset: 1000, keyboard: false }).addTo(map)
+    map.createPane('car').style.zIndex = '660' // above the labels
+    const car = L.marker(road.points[0], { pane: 'car', icon: L.divIcon({ className: 'map-car', html: CAR, iconSize: [22, 40] }), keyboard: false }).addTo(map)
     const fit = () => map.fitBounds(L.latLngBounds(road.points), ROOM)
     fit()
     map.on('resize', () => { if (!following.current) fit() })
@@ -85,7 +87,7 @@ export default function LiveMap({ area, travelled, moving }: { area: string; tra
   }
   return (
     <div className="map">
-      <div ref={box} role="img" aria-label={`Map of the road from the garage to ${area}${moving ? ', with your car on it' : ''}`} />
+      <div ref={box} role="img" aria-label={`Map of ${cityOf(area).name} with the road from the garage to ${area}${moving ? ', with your car on it' : ''}`} />
       <button type="button" className="follow" aria-pressed={follow} onClick={toggle}>{follow ? 'Show whole route' : 'Zoom to the car'}</button>
     </div>
   )

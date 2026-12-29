@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { findCar, findOccasion } from '../shared/catalog.ts'
+import { areas, cities, findCar, findOccasion } from '../shared/catalog.ts'
 import { quote } from '../shared/pricing.ts'
 import { addDays, clock, firstDate, lagosToday, pickupTimes, toKey } from '../shared/dates.ts'
 import { canCancel, clashes, type Booking } from '../shared/booking.ts'
+import routes from './map/routes.json'
 import { track } from '../shared/tracking.ts'
 import { missingStep, emptyDraft } from './store'
 
@@ -60,4 +61,15 @@ describe('track', () => {
   it('moves through every stage', () =>
     expect(['2027-01-01T00:00:00Z', '2027-01-04T09:00:00Z', '2027-01-05T08:15:00Z', '2027-01-05T09:00:00Z', '2027-01-05T12:00:00Z'].map((t) => at(t).stage)).toEqual([0, 1, 2, 3, 4]))
   it('counts down to pickup', () => expect(at('2027-01-05T08:45:00Z').minutesAway).toBe(15))
+})
+
+describe('cities', () => {
+  it('never share an area name', () => expect(new Set(areas).size).toBe(areas.length))
+  it('have a road on the map to every area, from one garage each', () => {
+    for (const c of cities) {
+      const roads = c.areas.map((a) => (routes as Record<string, number[][]>)[a])
+      expect(roads.every((r) => r?.length > 5), c.name).toBe(true)
+      expect(new Set(roads.map((r) => String(r[0]))).size, c.name).toBe(1)
+    }
+  })
 })

@@ -1,12 +1,13 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { validPhone } from '../../shared/booking.ts'
-import { areas, city, durations, extras, findCar, findDuration, findOccasion, occasions, type Car, type Occasion } from '../data'
+import { durations, extras, findCar, findDuration, findOccasion, occasions, type Car, type Occasion } from '../data'
 import { offerFor } from '../../shared/catalog.ts'
 import { clock, firstDate, lagosToday, lastDate, longDate, pickupTimes } from '../../shared/dates.ts'
 import { naira, quote } from '../../shared/pricing.ts'
 import { api } from '../api/index.ts'
 import { bookingSteps, missingStep, useStore } from '../store'
 import { go } from '../router'
+import { CityField } from '../CityField'
 import { DateField } from '../Calendar'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
@@ -48,7 +49,7 @@ const Tile = (p: { type: 'radio' | 'checkbox'; name: string; id: string; checked
 )
 
 export function BookStep({ route }: { route: string }) {
-  const { draft, update, confirm, user } = useStore()
+  const { draft, update, confirm, user, city } = useStore()
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const at = bookingSteps.findIndex((s) => s.route === route)
@@ -66,7 +67,7 @@ export function BookStep({ route }: { route: string }) {
   }
 
   const occasion = findOccasion(draft.occasion)
-  const title = ['What is the occasion?', 'When do you need it?', 'Make it more special', 'Your details and pickup', 'Check and confirm'][at]
+  const title = ['What is the occasion?', 'Where and when do you need it?', 'Make it more special', 'Your details and pickup', 'Check and confirm'][at]
 
   async function next(e: FormEvent) {
     e.preventDefault()
@@ -86,9 +87,9 @@ export function BookStep({ route }: { route: string }) {
         return setError('Add your name and the street address for pickup.')
       if (missing) return setError(route === 'book-package' ? 'Choose an occasion to continue.' : `Choose a date from ${longDate(firstDate())} onwards.`)
       if (route === 'book-date') {
-        const { date, time, duration } = draft
-        if ((await api.busy({ date, time, duration })).includes(draft.carId!))
-          return setError(`The ${car!.name} is already booked then. Choose another date, time or length.`)
+        const { date, time, duration, area } = draft
+        if ((await api.busy({ date, time, duration, area })).includes(draft.carId!))
+          return setError(`The ${car!.name} in ${city.name} is already booked then. Choose another date, time or length.`)
       }
       setError('')
       return go(after)
@@ -105,6 +106,7 @@ export function BookStep({ route }: { route: string }) {
       ))}
     </div>,
     <div className="fields" key="date">
+      <CityField id="book-city" className="full" />
       <DateField id="book-date-input" label="Event date" value={draft.date} min={firstDate()} max={lastDate()} onChange={(date) => { update({ date }); setError('') }} />
       <label>Pickup time<select id="book-time" value={draft.time} onChange={(e) => update({ time: e.target.value })}>{pickupTimes.map((t) => <option key={t} value={t}>{clock(t)}</option>)}</select></label>
       <fieldset>
@@ -127,7 +129,7 @@ export function BookStep({ route }: { route: string }) {
     <div className="fields" key="details">
       <label>Full name<input id="book-name" autoComplete="name" required value={draft.name} onChange={(e) => update({ name: e.target.value })} /></label>
       <label>Phone number<input id="book-phone" type="tel" autoComplete="tel" required placeholder="0803 123 4567" value={draft.phone} onChange={(e) => update({ phone: e.target.value })} /></label>
-      <label>Pickup area in {city}<select id="book-area" value={draft.area} onChange={(e) => update({ area: e.target.value })}>{areas.map((a) => <option key={a}>{a}</option>)}</select></label>
+      <label>Pickup area in {city.name}<select id="book-area" value={draft.area} onChange={(e) => update({ area: e.target.value })}>{city.areas.map((a) => <option key={a}>{a}</option>)}</select></label>
       <label>Street and building<input id="book-address" autoComplete="street-address" required value={draft.address} onChange={(e) => update({ address: e.target.value })} /></label>
       <label className="full">Special requests (optional)<textarea id="book-requests" rows={3} maxLength={200} value={draft.requests} onChange={(e) => update({ requests: e.target.value })} /><small>{draft.requests.length}/200</small></label>
     </div>,
@@ -135,7 +137,7 @@ export function BookStep({ route }: { route: string }) {
       {at === 4 && <dl className="review">
         <div><dt>Occasion</dt><dd>{occasion?.name}</dd><a href="#book-package">Change</a></div>
         <div><dt>When</dt><dd>{longDate(draft.date)}, {clock(draft.time)}</dd><a href="#book-date">Change</a></div>
-        <div><dt>Pickup</dt><dd>{draft.address}, {draft.area}</dd><a href="#book-details">Change</a></div>
+        <div><dt>Pickup</dt><dd>{draft.address}, {draft.area}, {city.name}</dd><a href="#book-details">Change</a></div>
         <div><dt>Contact</dt><dd>{draft.name}, {draft.phone}</dd><a href="#book-details">Change</a></div>
       </dl>}
       <h2>How would you like to pay?</h2>

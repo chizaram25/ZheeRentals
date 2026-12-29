@@ -2,7 +2,7 @@ import { FREE_CANCEL_HOURS, TURNAROUND_HOURS } from '../../shared/booking.ts'
 import { lagosToday, longDate } from '../../shared/dates.ts'
 import { offers } from '../../shared/catalog.ts'
 import { naira, SERVICE_FEE } from '../../shared/pricing.ts'
-import { findOccasion } from '../data'
+import { cities, findOccasion } from '../data'
 import { Button } from '../Button'
 import { Icon } from '../ui'
 
@@ -43,7 +43,7 @@ const questions = [
   ['Can I change a booking?', 'Not directly. Cancel it and book again with the new details, as long as pickup is more than 48 hours away.'],
   ['How is the price worked out?', `It starts from the car's day rate. A 3-hour hire costs 50% of it, 6 hours 70% and 12 hours 85%. We then add your package and extras, take off any offer, and add a ${naira(SERVICE_FEE)} service fee. You see every line before you confirm.`],
   ['Why is a car unavailable when its booking has finished?', `We keep each car back for ${TURNAROUND_HOURS} hours after a hire to clean it and drive it back.`],
-  ['Where do you pick up?', 'Across Lagos, including Victoria Island, Ikoyi, Lekki Phase 1 and Ikeja GRA. Choose your area when you book.'],
+  ['Where do you pick up?', `${cities.map((c) => `In ${c.name}: ${c.areas.join(', ')}.`).join(' ')} Choose your city and area when you book.`],
   ['How do I pay?', 'You can choose card, bank transfer or cash to the driver. Payment is a demo in this project, so no money is ever taken.'],
 ]
 

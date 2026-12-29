@@ -4,8 +4,9 @@ import { offerFor } from '../../shared/catalog.ts'
 import { clock, firstDate, lagosToday, lastDate, pickupTimes } from '../../shared/dates.ts'
 import { naira, quote } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES } from '../../shared/tracking.ts'
-import { areas, cars, city, durations, extras, findCar, findOccasion, occasions, type DurationId, type ExtraId, type OccasionId } from '../data'
+import { cars, cities, durations, extras, findCar, findOccasion, occasions, type DurationId, type ExtraId, type OccasionId } from '../data'
 import driver from '../img/driver-door.jpg'
+import { CityField } from '../CityField'
 import { DateField } from '../Calendar'
 import { go } from '../router'
 import { useStore } from '../store'
@@ -20,6 +21,7 @@ function Search() {
   const { draft, update } = useStore()
   return (
     <form className="search" onSubmit={(e) => { e.preventDefault(); go(draft.occasion ? `cars-${draft.occasion}` : 'cars') }}>
+      <CityField id="home-city" />
       <label>Occasion
         <select id="home-occasion" value={draft.occasion ?? ''} onChange={(e) => update({ occasion: (e.target.value || null) as OccasionId | null })}>
           <option value="">Any occasion</option>
@@ -136,13 +138,14 @@ const day = [
 ]
 
 export function Home() {
+  const { setCity } = useStore()
   return (
     <>
       <section className="hero">
         <HeroVideo />
         <div className="hero-text">
           <h1>Your car and driver for the big day</h1>
-          <p>Mercedes, Bentley, <span className="keep">Rolls-Royce</span> and more, driven to your door in {city}. Pick a date and see what is free.</p>
+          <p>Mercedes, Bentley, <span className="keep">Rolls-Royce</span> and more, driven to your door in Lagos, Abuja or <span className="keep">Port Harcourt</span>. Pick a date and see what is free.</p>
         </div>
         <Search />
       </section>
@@ -174,7 +177,18 @@ export function Home() {
         <div>
           <h2>What happens on the day</h2>
           <ol>{day.map(([when, what]) => <li key={when}><b>{when}</b><span>{what}</span></li>)}</ol>
-          <p className="muted">We pick up in {areas.slice(0, -1).join(', ')} and {areas.at(-1)}.</p>
+        </div>
+      </section>
+      <section className="wrap">
+        <div className="head"><h2>Where we pick up</h2></div>
+        <div className="places">
+          {cities.map((c) => (
+            <div key={c.name}>
+              <h3>{c.name}</h3>
+              <p>{c.areas.join(', ')}</p>
+              <a href="#cars" onClick={() => setCity(c.name)}>Cars in {c.name}<Icon name="next" /></a>
+            </div>
+          ))}
         </div>
       </section>
       <section className="wrap">

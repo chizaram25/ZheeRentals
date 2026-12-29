@@ -25,7 +25,7 @@ import xPhoto from './img/x-photo.jpg'
 import * as catalog from '../shared/catalog.ts'
 import type { ExtraId, OccasionId } from '../shared/catalog.ts'
 
-export { areas, city, durations, findDuration } from '../shared/catalog.ts'
+export { areas, cities, cityOf, durations, findDuration } from '../shared/catalog.ts'
 export type { BodyType, DurationId, ExtraId, OccasionId } from '../shared/catalog.ts'
 
 export interface Photo { src: string; alt: string }

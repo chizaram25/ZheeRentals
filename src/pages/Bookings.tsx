@@ -3,7 +3,7 @@ import { canCancel, type Booking } from '../../shared/booking.ts'
 import { clock, longDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES, stages, stageTimes, track } from '../../shared/tracking.ts'
-import { findCar, findDuration, findOccasion } from '../data'
+import { cityOf, findCar, findDuration, findOccasion } from '../data'
 import { useStore } from '../store'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
@@ -17,7 +17,7 @@ const Facts = ({ b }: { b: Booking }) => (
     <div><dt>Occasion</dt><dd>{findOccasion(b.occasion)?.name}</dd></div>
     <div><dt>Date</dt><dd>{longDate(b.date)}</dd></div>
     <div><dt>Pickup time</dt><dd>{clock(b.time)}, {findDuration(b.duration).name.toLowerCase()}</dd></div>
-    <div><dt>Pickup</dt><dd>{b.address}, {b.area}</dd></div>
+    <div><dt>Pickup</dt><dd>{b.address}, {b.area}, {cityOf(b.area).name}</dd></div>
     <div><dt>Booking number</dt><dd>{b.number}</dd></div>
     <div className="total"><dt>Total</dt><dd>{naira(b.total)}</dd></div>
   </dl>

@@ -1,6 +1,6 @@
 # ZheeRentals
 
-A portfolio web app for booking a luxury car with a driver in Lagos.
+A portfolio web app for booking a luxury car with a driver in Lagos, Abuja or Port Harcourt. Each city has its own set of cars, so one city's bookings never block another's.
 
 React, TypeScript and Vite on the front. A small Hono server and Postgres behind it.
 

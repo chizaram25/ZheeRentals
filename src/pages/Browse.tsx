@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { cars, occasions, type BodyType, type Car, type OccasionId } from '../data'
+import { cars, cities, occasions, type BodyType, type Car, type OccasionId } from '../data'
 import { naira } from '../../shared/pricing.ts'
 import { dateOk, useBusy, useStore } from '../store'
 import { go } from '../router'
 import { clock, shortDate } from '../../shared/dates.ts'
+import { CityField } from '../CityField'
 import { Button } from '../Button'
 import { CarCard, Empty, Heart, Icon, Rates } from '../ui'
 
@@ -17,7 +18,7 @@ const sorts = {
 }
 
 export function Cars({ occasion }: { occasion: OccasionId | null }) {
-  const { draft, update } = useStore()
+  const { draft, update, city } = useStore()
   const busy = useBusy()
   const [body, setBody] = useState<BodyType | ''>('')
   const [max, setMax] = useState(priceCap)
@@ -29,13 +30,14 @@ export function Cars({ occasion }: { occasion: OccasionId | null }) {
 
   return (
     <div className="wrap">
-      <h1>{name ? `${name} cars` : 'All cars'}</h1>
+      <h1>{name ? `${name} cars` : 'Cars'} in {city.name}</h1>
       <nav className="chips" aria-label="Occasion">
         <a href="#cars" aria-current={!occasion || undefined}>All</a>
         {occasions.map((o) => <a key={o.id} href={`#cars-${o.id}`} aria-current={o.id === occasion || undefined}>{o.name}</a>)}
       </nav>
       <div className="listing">
         <aside className="filters">
+          <CityField id="filter-city" />
           <label>Type
             <select id="filter-type" value={body} onChange={(e) => setBody(e.target.value as BodyType | '')}>
               <option value="">Any type</option><option>Sedan</option><option>Coupe</option><option>SUV</option><option>Van</option>
@@ -65,7 +67,7 @@ export function Cars({ occasion }: { occasion: OccasionId | null }) {
 }
 
 export function CarDetails({ car }: { car: Car }) {
-  const { update, draft } = useStore()
+  const { update, draft, city } = useStore()
   const booked = useBusy().includes(car.id)
   const [shot, setShot] = useState(0)
   const photo = car.photos[shot]
@@ -96,11 +98,13 @@ export function CarDetails({ car }: { car: Car }) {
           <ul className="ticks">{car.features.map((f) => <li key={f}><Icon name="check" />{f}</li>)}</ul>
           <h2>Good for</h2>
           <p>{occasions.filter((o) => car.occasions.includes(o.id)).map((o) => o.name).join(', ')}</p>
+          <h2>Where</h2>
+          <p>{cities.map((c) => c.name).join(', ')}</p>
         </div>
         <aside className="summary buy">
           <p className="price"><b>{naira(car.dayRate)}</b> a day</p>
           <Rates car={car} />
-          {booked && <p className="error">Already booked on {shortDate(draft.date)} at {clock(draft.time)}. You can choose another time.</p>}
+          {booked && <p className="error">Already booked in {city.name} on {shortDate(draft.date)} at {clock(draft.time)}. You can choose another time or city.</p>}
           <Button onClick={() => { update({ carId: car.id }); go('book-package') }}>Book this car<Icon name="next" /></Button>
           <p className="muted">Before package, extras and service fee. Free to cancel up to 48 hours before pickup.</p>
         </aside>

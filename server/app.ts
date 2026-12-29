@@ -4,7 +4,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import { blockedWindow, canCancel, passwordOk, PASSWORD_RULE, readAccount, readBooking, readSlot, type Booking } from '../shared/booking.ts'
-import { findCar } from '../shared/catalog.ts'
+import { cityOf, findCar } from '../shared/catalog.ts'
 import type { Db } from './db.ts'
 import { checkPassword, dummyHash, hashPassword, hashToken, newToken } from './passwords.ts'
 
@@ -145,14 +145,14 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     return c.json({ ok: true })
   })
 
-  /** Which cars are taken at a time. Says nothing about who booked them. */
+  /** Which of a city's cars are taken at a time. Says nothing about who booked them. */
   app.get('/api/busy', async (c) => {
     const slot = readSlot(c.req.query())
     if (typeof slot === 'string') return fail(400, slot)
     const { from, to } = blockedWindow(slot)
     const { rows } = await db.query(
-      `SELECT DISTINCT car_id FROM bookings WHERE status = 'confirmed' AND blocked && tstzrange($1::timestamptz, $2::timestamptz)`,
-      [from.toISOString(), to.toISOString()])
+      `SELECT DISTINCT car_id FROM bookings WHERE status = 'confirmed' AND city = $3 AND blocked && tstzrange($1::timestamptz, $2::timestamptz)`,
+      [from.toISOString(), to.toISOString(), cityOf(c.req.query('area') ?? '').name])
     return c.json(rows.map((r) => r.car_id))
   })
 
@@ -171,9 +171,9 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
       const number = `ZR${input.date.slice(2, 4)}${String(randomInt(1_000_000)).padStart(6, '0')}`
       try {
         const { rows } = await db.query(
-          `INSERT INTO bookings (number, user_id, car_id, blocked, total, details)
-           VALUES ($1, $2, $3, tstzrange($4::timestamptz, $5::timestamptz), $6, $7::jsonb) RETURNING *`,
-          [number, user.id, carId, from.toISOString(), to.toISOString(), total, JSON.stringify(details)])
+          `INSERT INTO bookings (number, user_id, car_id, blocked, total, details, city)
+           VALUES ($1, $2, $3, tstzrange($4::timestamptz, $5::timestamptz), $6, $7::jsonb, $8) RETURNING *`,
+          [number, user.id, carId, from.toISOString(), to.toISOString(), total, JSON.stringify(details), cityOf(input.area).name])
         return c.json(toBooking(rows[0]), 201)
       } catch (e) {
         if (code(e) === '23P01') return fail(409, 'Someone has just booked this car for that time. Choose another time or car.')

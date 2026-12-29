@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/red-hat-display'
 import '@fontsource-variable/red-hat-text'
 import './style.css'
-import { areas, cars, findCar, occasions } from './data'
+import { cars, cities, findCar, occasions } from './data'
 import { revealOnScroll } from './reveal'
 import { useRoute } from './router'
 import { StoreProvider } from './store'
@@ -61,11 +61,11 @@ function App() {
       </nav>
       <main ref={main}><Page route={route} /></main>
       <footer>
-        <div><Logo /><p>Cars with a driver for weddings, graduations and events in Lagos.</p></div>
+        <div><Logo /><p>Cars with a driver for weddings, graduations and events in Lagos, Abuja and Port Harcourt.</p></div>
         <nav aria-label="Cars"><b>Cars</b>{cars.map((c) => <a key={c.id} href={`#car-${c.id}`}>{c.name}</a>)}</nav>
         <nav aria-label="Occasions"><b>Occasions</b>{occasions.map((o) => <a key={o.id} href={`#cars-${o.id}`}>{o.name}</a>)}<a href="#offers">Offers</a></nav>
         <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a></nav>
-        <div><b>Pickup areas</b><p>{areas.join(', ')}</p></div>
+        <div><b>Cities</b>{cities.map((c) => <span key={c.name}>{c.name}</span>)}</div>
         <p className="small">A portfolio project. The company, cars, prices and bookings are sample data.</p>
       </footer>
     </>
