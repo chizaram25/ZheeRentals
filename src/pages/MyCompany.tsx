@@ -136,7 +136,7 @@ export function Join({ start }: { start: 'in' | 'up' }) {
   return (
     <div className="wrap join">
       <div>
-        <a className="back" href="#welcome"><Icon name="back" />Start page</a>
+        <a className="back" href="#welcome"><Icon name="back" />Back</a>
         <div className="panel">
           {signedIn ? (
             <>

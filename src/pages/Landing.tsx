@@ -80,7 +80,7 @@ export function CustomerSignIn({ then }: { then?: string }) {
   if (user !== null) return null
   return (
     <div className="narrow">
-      <a className="back" href="#welcome"><Icon name="back" />Start page</a>
+      <a className="back" href="#welcome"><Icon name="back" />Back</a>
       <SignIn start="up" />
       <p className="muted">Do you run a car rental company? <a href="#join">Register it here</a>.</p>
     </div>
