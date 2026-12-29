@@ -333,22 +333,48 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
 .panel label { width: 100%; }
 .fine { color: #1c6b3a; font-weight: 500; }
 
-/* Always at the top, so companies can find their way in */
-header nav .for-companies { align-self: center; height: 44px; margin-left: 10px; padding: 0 16px; border: 1px solid var(--red); border-radius: 14px; color: var(--red); font-weight: 600; white-space: nowrap; }
-header nav .for-companies:hover, header nav .for-companies[aria-current] { background: var(--red); box-shadow: none; color: #fff; }
+/* From a company's dashboard to the site its customers see */
+header nav .swap { align-self: center; height: 44px; padding: 0 16px; border: 1px solid var(--edge-line); border-radius: 14px; font-weight: 600; white-space: nowrap; }
+
+/* The start page */
+footer.short { grid-template-columns: minmax(0, 1fr); padding-bottom: 32px; }
+.landing { padding-top: 40px; gap: 32px; }
+.landing-head { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); gap: 16px 56px; align-items: end; }
+.landing-head h1 { font-size: clamp(2.25rem, 4.4vw, 3.75rem); line-height: 1; letter-spacing: -.036em; }
+.landing-head p { font-size: var(--md); line-height: 1.5; }
+.doors { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.door { position: relative; isolation: isolate; display: grid; align-items: end; min-height: clamp(400px, 34vw, 500px); border-radius: 22px; overflow: hidden; background: #1f1715; color: #fff; }
+.door > img { position: absolute; z-index: -1; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .6s; }
+.door:hover > img { transform: scale(1.03); }
+.door::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(#140d0b00 25%, #140d0bd1 68%, #140d0beb); }
+.door > div { display: grid; gap: 10px; justify-items: start; padding: 28px; }
+.door h2 { font-size: var(--title); line-height: 1.05; letter-spacing: -.028em; }
+.door p { max-width: 42ch; padding-bottom: 8px; }
+.door .button { min-height: 56px; }
+.ways { grid-template-columns: 1fr 1fr; gap: 40px 64px; }
+.ways > div { display: grid; gap: 18px; align-content: start; }
+.ways .joining li { border-color: #cfc4b0; }
+.places { padding-top: 64px; }
+.places h2 { font-size: var(--title); line-height: 1.08; letter-spacing: -.028em; }
+.places > div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.places figure { margin: 0; display: grid; gap: 12px; }
+.places img { width: 100%; aspect-ratio: 16/10; object-fit: cover; border-radius: 14px; }
+.places figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.places figcaption b { font: 700 var(--lg)/1.2 var(--display); letter-spacing: -.018em; }
+.places figcaption span { color: var(--muted); font-size: var(--sm); }
 
 /* Rental companies: joining, their cars and bookings */
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .stats div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
 .stats dt { color: var(--muted); font-size: var(--sm); }
 .stats dd { font: 700 var(--lg)/1.2 var(--display); letter-spacing: -.018em; font-variant-numeric: lining-nums tabular-nums; }
-.invite { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px 40px; padding-block: 48px !important; }
-.invite > div { display: grid; gap: 10px; }
-.invite p { max-width: 56ch; }
-.join { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 32px 64px; align-items: start; }
-.join > div:last-child { display: grid; gap: 20px; }
+.join { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px 64px; align-items: start; }
+.join > div { display: grid; gap: 14px; }
+.beside { padding-top: 62px; }
+.company-form h2 { padding-top: 18px; border-top: 1px solid var(--line); }
 .join .panel, .company-form, .join .sign-in { justify-items: stretch; }
-.join .sign-in h1, .join .panel h2 { font-size: var(--xl); }
+.join .panel h1 { font-size: var(--xl); }
+.join .switch { width: 100%; }
 .company-form { display: grid; gap: 18px; width: 100%; }
 .joining { list-style: none; counter-reset: step; }
 .joining li { counter-increment: step; position: relative; display: grid; gap: 2px; padding: 16px 0 16px 48px; border-top: 1px solid var(--line); }
@@ -433,11 +459,21 @@ fieldset > small { color: var(--muted); font-size: var(--xs); }
   .buy .price b { font-size: var(--md); }
   .buy .button { padding: 0 20px; }
   header { height: 58px; padding: 0 var(--gutter); }
-  header .browse a:not(.for-companies) { display: none; }
+  header .browse a:not(.swap) { display: none; }
   header { gap: 12px; }
   header > a { flex: 0 1 auto; }
   header > nav { flex: none; }
-  header nav .for-companies { margin: 0; padding: 0 12px; }
+  header nav .swap { padding: 0 12px; }
+  .landing { padding-top: 24px; gap: 20px; }
+  .landing-head, .doors, .ways, .places > div { grid-template-columns: minmax(0, 1fr); }
+  .landing-head p { font-size: var(--base); }
+  .doors { gap: 12px; }
+  .door { min-height: 272px; border-radius: 18px; }
+  .door > div { padding: 18px; gap: 6px; }
+  .door::after { background: linear-gradient(#140d0b33, #140d0bb3 45%, #140d0beb); }
+  .door p { font-size: var(--sm); }
+  .door .button { width: 100%; padding: 0 14px; }
+  .beside { padding-top: 0; }
   .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
   .stats div { padding: 14px; }
   .stats dd { font-size: var(--md); }
@@ -465,7 +501,7 @@ fieldset > small { color: var(--muted); font-size: var(--xs); }
   .band .wrap, .day { padding-top: 40px !important; }
   .wrap { padding-top: 20px; }
   .thumbs { gap: 6px; }
-  .fields, .invite { grid-template-columns: minmax(0, 1fr); }
+  .fields { grid-template-columns: minmax(0, 1fr); }
   .photos { grid-template-columns: 1fr 1fr; }
   .lengths { grid-template-columns: 1fr 1fr; }
   .tile { flex-wrap: wrap; gap: 6px 14px; }

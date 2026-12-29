@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import type { Booking } from '../../shared/booking.ts'
-import { MAX_FEATURES, MAX_PHOTOS, splitBookings, type Applicant, type CarInput, type CompanyInput, type Garage, type OwnCar } from '../../shared/company.ts'
+import { readAccount, type Booking } from '../../shared/booking.ts'
+import { MAX_FEATURES, MAX_PHOTOS, readCompany, splitBookings, type Applicant, type CarInput, type CompanyInput, type Garage, type OwnCar } from '../../shared/company.ts'
 import { clock, lagosToday, longDate, shortDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { isPreview } from '../api/index.ts'
@@ -10,11 +10,11 @@ import { go } from '../router'
 import { useStore } from '../store'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon, Rates } from '../ui'
-import { problem, SignIn } from './Account'
+import { PreviewNote, problem, SignIn, SignSwitch } from './Account'
 import { status } from './Bookings'
 
 const joining = [
-  ['Register', 'Create a login, then add your company, city and phone number.'],
+  ['Your dashboard opens', 'It is only for your company, and only you can sign in to it.'],
   ['Add your cars', 'Photos, a day rate and the occasions each car is for.'],
   ['We check your company', 'Customers can see your cars once it is approved.'],
   ['Get bookings', 'See who booked, when, and where to pick them up.'],
@@ -35,49 +35,94 @@ function useSending(work: () => Promise<void>) {
   return { send, sending, setError, note: error && <p className="error" role="alert">{error}</p> }
 }
 
-function CompanyForm({ old, action, onDone }: { old?: CompanyInput; action: string; onDone: (g: Garage) => void }) {
-  const { saveCompany, city } = useStore()
-  const [form, setForm] = useState<CompanyInput>(old ?? { name: '', city: city.name, area: city.areas[0], phone: '', about: '' })
-  const { send, sending, setError, note } = useSending(async () => onDone(await saveCompany(form)))
-  const set = (patch: Partial<CompanyInput>) => setForm({ ...form, ...patch })
+const fresh = (city: typeof cities[number]): CompanyInput => ({ name: '', city: city.name, area: city.areas[0], phone: '', about: '' })
+
+function CompanyFields({ form, set, joined }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; joined?: boolean }) {
   const areas = cities.find((c) => c.name === form.city)!.areas
   return (
+    <div className="fields">
+      <label className="full">Company name<input id="company-name" autoComplete="organization" maxLength={60} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <label>City<select id="company-city" disabled={joined} value={form.city} onChange={(e) => set({ city: e.target.value, area: cities.find((c) => c.name === e.target.value)!.areas[0] })}>
+        {cities.map((c) => <option key={c.name}>{c.name}</option>)}</select>{joined && <small>Your cars can only be booked here.</small>}</label>
+      <label>Where you keep your cars<select id="company-area" value={form.area} onChange={(e) => set({ area: e.target.value })}>{areas.map((a) => <option key={a}>{a}</option>)}</select></label>
+      <label className="full">Company phone number<input id="company-phone" type="tel" autoComplete="tel" placeholder="0803 123 4567" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /><small>Shown to customers after they book one of your cars.</small></label>
+      <label className="full">About your company<textarea id="company-about" rows={2} maxLength={120} placeholder="What you are known for, in one sentence" value={form.about} onChange={(e) => set({ about: e.target.value })} /><small>{form.about.length}/120</small></label>
+    </div>
+  )
+}
+
+/** The details of a company, for someone who is signed in. */
+function CompanyForm({ start, joined, action, onDone }: { start: CompanyInput; joined?: boolean; action: string; onDone: (g: Garage) => void }) {
+  const { saveCompany } = useStore()
+  const [form, setForm] = useState(start)
+  const { send, sending, setError, note } = useSending(async () => onDone(await saveCompany(form)))
+  return (
     <form className="company-form" onSubmit={send} onChange={() => setError('')} noValidate>
-      <div className="fields">
-        <label className="full">Company name<input id="company-name" autoComplete="organization" maxLength={60} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
-        <label>City<select id="company-city" disabled={!!old} value={form.city} onChange={(e) => set({ city: e.target.value, area: cities.find((c) => c.name === e.target.value)!.areas[0] })}>
-          {cities.map((c) => <option key={c.name}>{c.name}</option>)}</select>{old && <small>Your cars can only be booked here.</small>}</label>
-        <label>Where you keep your cars<select id="company-area" value={form.area} onChange={(e) => set({ area: e.target.value })}>{areas.map((a) => <option key={a}>{a}</option>)}</select></label>
-        <label className="full">Phone number<input id="company-phone" type="tel" autoComplete="tel" placeholder="0803 123 4567" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /><small>Shown to customers after they book one of your cars.</small></label>
-        <label className="full">About your company<textarea id="company-about" rows={2} maxLength={120} placeholder="What you are known for, in one sentence" value={form.about} onChange={(e) => set({ about: e.target.value })} /><small>{form.about.length}/120</small></label>
-      </div>
+      <CompanyFields form={form} set={(patch) => setForm({ ...form, ...patch })} joined={joined} />
       {note}
       <Button wide disabled={sending}>{sending ? 'One moment…' : action}</Button>
     </form>
   )
 }
 
-/** Where rental companies sign in or register. */
+/** The login and the company in one go. */
+function Register({ form, set, onBusy }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; onBusy: (busy: boolean) => void }) {
+  const { signUp, saveCompany } = useStore()
+  const [login, setLogin] = useState({ name: '', email: '', password: '' })
+  const { send, sending, setError, note } = useSending(async () => {
+    // Check everything first, so nobody ends up with a login but no company.
+    const wrong = [readCompany({ ...form }), readAccount(login)].find((x) => typeof x === 'string')
+    if (wrong) return setError(wrong as string)
+    onBusy(true)
+    try { await signUp(login); await saveCompany(form) } finally { onBusy(false) }
+  })
+  return (
+    <form className="company-form" onSubmit={send} onChange={() => setError('')} noValidate>
+      <CompanyFields form={form} set={set} />
+      <h2>Your login</h2>
+      <div className="fields">
+        <label className="full">Your full name<input id="account-name" autoComplete="name" value={login.name} onChange={(e) => setLogin({ ...login, name: e.target.value })} /></label>
+        <label>Email<input id="account-email" type="email" autoComplete="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} /></label>
+        <label>Password<input id="account-password" type="password" autoComplete="new-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} /><small>At least 8 characters</small></label>
+      </div>
+      <PreviewNote />
+      {note}
+      <Button wide disabled={sending}>{sending ? 'One moment…' : 'Register and open my dashboard'}</Button>
+    </form>
+  )
+}
+
+/** Where rental companies register or sign in. */
 export function Join({ start }: { start: 'in' | 'up' }) {
-  const { user, company, signOut } = useStore()
-  useEffect(() => { if (company) go('my-company') }, [company])
-  useEffect(() => { scrollTo(0, 0) }, [user?.email]) // the next form starts at the top
-  if (user === undefined || company) return null
+  const { user, company, city, signOut } = useStore()
+  const [up, setUp] = useState(start === 'up')
+  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState(() => fresh(city))
+  useEffect(() => { if (company && !busy) go('my-company') }, [company, busy])
+  if (user === undefined || company && !busy) return null
   return (
     <div className="wrap join">
-      <div className="panel">
-        {user ? (
-          <>
-            <h2>Add your company</h2>
-            <p className="muted">You are signed in as {user.email}. This becomes the login for your company's dashboard.</p>
-            <CompanyForm action="Open my dashboard" onDone={() => go('my-company')} />
-            <div className="manage"><button onClick={() => { signOut() }}>Use a different account</button></div>
-          </>
-        ) : <SignIn start={start} title="Company login" register="Register company" />}
-      </div>
       <div>
-        <h1>For car rental companies</h1>
-        <p className="lead">Sign in to your dashboard to add cars, change prices and see who has booked. New here? Register your company first.</p>
+        <a className="back" href="#welcome"><Icon name="back" />Start page</a>
+        <div className="panel">
+          {user && !busy ? (
+            <>
+              <h1>Add your company</h1>
+              <p className="muted">You are signed in as {user.email}. This becomes the login for your company's dashboard.</p>
+              <CompanyForm start={form} action="Open my dashboard" onDone={() => go('my-company')} />
+              <div className="manage"><button onClick={() => { signOut() }}>Use a different account</button></div>
+            </>
+          ) : (
+            <>
+              <h1>{up ? 'Register your company' : 'Company sign in'}</h1>
+              <SignSwitch up={up} register="Register company" onChange={setUp} />
+              {up ? <Register form={form} set={(patch) => setForm({ ...form, ...patch })} onBusy={setBusy} /> : <SignIn only />}
+            </>
+          )}
+        </div>
+      </div>
+      <div className="beside">
+        <h2>What happens next</h2>
         <ol className="joining">{joining.map(([what, how]) => <li key={what}><b>{what}</b><span>{how}</span></li>)}</ol>
       </div>
     </div>
@@ -147,8 +192,8 @@ function Overview({ cars, bookings }: { cars: OwnCar[]; bookings: Booking[] }) {
 function Details({ company, onSaved }: { company: CompanyInput; onSaved: (g: Garage) => void }) {
   const { signOut, user } = useStore()
   const [saved, setSaved] = useState(false)
-  return <div className="panel slim"><CompanyForm old={company} action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}
-    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#account-settings">Change password</a><button onClick={() => { signOut().then(() => go('join-sign-in')) }}>Sign out</button></div></div>
+  return <div className="panel slim"><CompanyForm start={company} joined action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}
+    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#account-settings">Change password</a><button onClick={() => { signOut().then(() => go('welcome')) }}>Sign out</button></div></div>
 }
 
 function Fleet({ cars, reload }: { cars: OwnCar[]; reload: () => void }) {
@@ -310,8 +355,7 @@ export function Approve() {
   const [error, setError] = useState('')
   const load = () => loadApplicants().then(setList, (e) => setError(problem(e)))
   useEffect(() => { if (owner) load() }, [owner])
-  if (user === undefined) return null
-  if (!user) return <div className="narrow"><SignIn title="Sign in to approve companies" /></div>
+  if (!user) return null
   if (!owner) return <Empty icon="profile" title="This page is for the site owner"><p>{isPreview ? 'Companies in this preview go live by themselves.' : 'Sign in with the owner\'s account to approve companies.'}</p><Button href="#home">Home</Button></Empty>
   const change = (id: string, live: boolean) => { setError(''); setLive(id, live).then(load, (e) => setError(problem(e))) }
   const row = ({ company, email, cars }: Applicant): ReactNode => (

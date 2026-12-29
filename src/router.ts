@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const read = () => location.hash.replace(/^#/, '') || 'home'
+const read = () => location.hash.replace(/^#/, '') || 'welcome'
 
 export function useRoute() {
   const [route, setRoute] = useState(read)

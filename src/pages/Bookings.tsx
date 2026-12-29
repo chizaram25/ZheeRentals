@@ -7,7 +7,7 @@ import { cityOf, companies, findCar, findDuration, findOccasion } from '../data'
 import { useStore } from '../store'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
-import { problem, SignIn } from './Account'
+import { problem } from './Account'
 
 // The map code is only fetched by people who open a booking.
 const LiveMap = lazy(() => import('../map/LiveMap'))
@@ -48,7 +48,7 @@ export function Confirmed() {
 }
 
 /** The signed-in visitor's bookings, or the page to show instead while there are none. */
-function useBookings(title: string) {
+function useBookings() {
   const { user, loadBookings } = useStore()
   const [list, setList] = useState<Booking[]>()
   const [error, setError] = useState('')
@@ -59,8 +59,7 @@ function useBookings(title: string) {
   }, [email])
 
   const page = (instead: ReactNode) => ({ instead, list: [] as Booking[], setList })
-  if (user === undefined) return page(null)
-  if (!user) return page(<div className="narrow"><SignIn title={title} /></div>)
+  if (!user) return page(null)
   if (error) return page(<Empty icon="bookings" title="We could not load your bookings"><p>{error}</p></Empty>)
   if (!list) return page(<p className="wrap muted">Loading your bookings…</p>)
   if (!list.length) return page(<Empty icon="bookings" title="No bookings yet"><p>Your bookings will appear here once you confirm one.</p><Button href="#cars">Browse cars</Button></Empty>)
@@ -68,7 +67,7 @@ function useBookings(title: string) {
 }
 
 export function Bookings() {
-  const { list, instead } = useBookings('Sign in to see your bookings')
+  const { list, instead } = useBookings()
   if (instead !== undefined) return instead
   return (
     <div className="wrap">
@@ -98,7 +97,7 @@ export function status(b: Booking) {
 }
 
 export function BookingPage({ number }: { number: string }) {
-  const { list, setList, instead } = useBookings('Sign in to see this booking')
+  const { list, setList, instead } = useBookings()
   if (instead !== undefined) return instead
   const b = list.find((x) => x.number === number)
   if (!b) return <Empty icon="bookings" title="We could not find that booking"><p>It may belong to another account.</p><Button href="#bookings">My bookings</Button></Empty>

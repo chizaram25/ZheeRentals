@@ -10,7 +10,7 @@ import { go } from '../router'
 import { DateField } from '../Calendar'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
-import { problem, SignIn } from './Account'
+import { problem } from './Account'
 
 function Summary({ car, occasion, dated }: { car: Car; occasion?: Occasion; dated: boolean }) {
   const { draft } = useStore()
@@ -48,14 +48,13 @@ const Tile = (p: { type: 'radio' | 'checkbox'; name: string; id: string; checked
 )
 
 export function BookStep({ route }: { route: string }) {
-  const { draft, update, confirm, user, city } = useStore()
+  const { draft, update, confirm, city } = useStore()
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const at = bookingSteps.findIndex((s) => s.route === route)
   const blocked = missingStep(draft, route)
   const car = findCar(draft.carId)
 
-  if (!blocked && route === 'book-checkout' && user === undefined) return null
   if (blocked || !car) {
     return (
       <Empty icon="bookings" title={car ? 'One step to finish first' : 'Choose a car first'}>
@@ -157,12 +156,12 @@ export function BookStep({ route }: { route: string }) {
         {bookingSteps.map((s, i) => <li key={s.route} className={i < at ? 'done' : ''} aria-current={i === at ? 'step' : undefined}>{s.name}</li>)}
       </ol>
       <div className="split">
-        {at === 4 && !user ? <SignIn start="up" title="Sign in to finish" /> : <form onSubmit={next} onChange={() => setError('')} noValidate>
+        <form onSubmit={next} onChange={() => setError('')} noValidate>
           <h1>{title}</h1>
           {steps[at]}
           {error && <p className="error" role="alert">{error}</p>}
           <Button wide disabled={sending}>{sending ? 'One moment…' : at === 4 ? 'Confirm booking' : at === 2 && !draft.extras.length ? 'Continue without extras' : 'Continue'}<Icon name="next" /></Button>
-        </form>}
+        </form>
         <Summary car={car} occasion={occasion && car.occasions.includes(occasion.id) ? occasion : undefined} dated={at > 0} />
       </div>
     </div>

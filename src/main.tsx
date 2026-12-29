@@ -14,6 +14,7 @@ import { BookStep } from './pages/Book'
 import { BookingPage, Bookings, Confirmed } from './pages/Bookings'
 import { Profile, Settings } from './pages/Account'
 import { Help, Offers } from './pages/More'
+import { CustomerSignIn, Landing } from './pages/Landing'
 import { Approve, Join, MyCompany } from './pages/MyCompany'
 
 const menu: { route: string; name: string; icon: IconName }[] = [
@@ -35,10 +36,18 @@ const companyMenu: typeof menu = [
 const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|companies-waiting)/.test(route) ? 'profile' : /^my-company-(new-car|car-)/.test(route) ? 'my-company-cars' : route)
 
 function Page({ route }: { route: string }) {
-  const { ready } = useStore()
+  const { ready, user } = useStore()
+  switch (route) {
+    case 'welcome': return <Landing />
+    case 'join': return <Join key="up" start="up" />
+    case 'join-sign-in': return <Join key="in" start="in" />
+    case 'sign-in': return <CustomerSignIn then="home" />
+  }
+  if (route.startsWith('my-company')) return <MyCompany route={route} />
+  // Everything else is for customers, who sign in first and then carry on to the page they asked for.
+  if (!user) return <CustomerSignIn />
   // A car or company that joined can only be found once the list has arrived.
   if (!ready && /^(car-|company-|cars|book|favourites)/.test(route)) return null
-  if (route.startsWith('my-company')) return <MyCompany route={route} />
   const car = findCar(route.replace(/^car-/, ''))
   if (route.startsWith('car-') && car) return <CarDetails key={car.id} car={car} />
   const company = companies.find((c) => `company-${c.id}` === route)
@@ -53,8 +62,6 @@ function Page({ route }: { route: string }) {
     case 'favourites': return <Favourites />
     case 'profile': return <Profile />
     case 'account-settings': return <Settings />
-    case 'join': return <Join key="up" start="up" />
-    case 'join-sign-in': return <Join key="in" start="in" />
     case 'companies-waiting': return <Approve />
     case 'offers': return <Offers />
     case 'help': return <Help />
@@ -66,28 +73,34 @@ function App() {
   const route = useRoute()
   const { company, user } = useStore()
   const inside = route.startsWith('my-company') && (!!company || user === undefined)
-  const own = company ? ['my-company', 'Company dashboard'] : ['join-sign-in', 'Company login']
+  // The way in: the start page and the sign-up pages have no menu, so there is only one thing to do.
+  const entrance = /^(welcome|join|sign-in)/.test(route) || user === null
   const main = useRef<HTMLElement>(null)
+  // Signing in or out swaps the page without changing its address, so start the new one at the top.
+  const out = user === null
+  useEffect(() => (out ? () => scrollTo(0, 0) : undefined), [out])
   useEffect(() => revealOnScroll(main.current!), [])
   return (
     <>
       <header className="glass">
-        <a href="#home" aria-label="ZheeRentals home"><Logo /></a>
-        <nav className="browse" aria-label="Browse">
+        <a href={entrance ? '#welcome' : inside ? '#my-company' : '#home'} aria-label={entrance ? 'ZheeRentals start page' : inside ? 'Dashboard' : 'ZheeRentals home'}><Logo /></a>
+        {!entrance && <nav className="browse" aria-label="Browse">
           {!inside && [['cars', 'Rental companies'], ['offers', 'Offers'], ['help', 'Help']].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={route.split('-')[0].replace('company', 'cars') === to ? 'page' : undefined}>{name}</a>)}
-          {inside ? <a className="for-companies" href="#home">Customer site</a> : <a className="for-companies" href={`#${own[0]}`} aria-current={route.startsWith('join') ? 'page' : undefined}>{own[1]}</a>}
-        </nav>
+          {inside && <a className="swap" href="#home">Customer site</a>}
+        </nav>}
       </header>
-      <nav className="main-menu glass" aria-label="Main">
+      {!entrance && <nav className="main-menu glass" aria-label="Main">
         {(inside ? companyMenu : menu).map((m) => <a key={m.route} href={`#${m.route}`} aria-current={current(route) === m.route ? 'page' : undefined}><Icon name={m.icon} />{m.name}</a>)}
-      </nav>
+      </nav>}
       <main ref={main}><Page route={route} /></main>
-      <footer>
+      <footer className={entrance ? 'short' : undefined}>
         <div><Logo /><p>Book cars with a driver from rental companies in Lagos, Abuja and Port Harcourt.</p></div>
+        {!entrance && <>
         <nav aria-label="Rental companies"><b>Rental companies</b>{companies.slice(0, 7).map((c) => <a key={c.id} href={`#company-${c.id}`}>{c.name}</a>)}</nav>
         <nav aria-label="Occasions"><b>Occasions</b>{occasions.map((o) => <a key={o.id} href={`#cars-${o.id}`}>{o.name}</a>)}<a href="#offers">Offers</a></nav>
-        <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a><a href={`#${own[0]}`}>{own[1]}</a></nav>
+        <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a></nav>
         <div><b>Cities</b>{cities.map((c) => <span key={c.name}>{c.name}</span>)}</div>
+        </>}
         <p className="small">A portfolio project. It opens with sample companies and cars, and payment is a demo.</p>
       </footer>
     </>
