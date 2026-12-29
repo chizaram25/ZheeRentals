@@ -1,13 +1,17 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { readAccount } from '../../shared/booking.ts'
 import { ApiError, isPreview } from '../api/index.ts'
 import { useStore } from '../store'
 import { Button } from '../Button'
+import { CheckedForm, Field, mistakes, NewPassword, Sending } from '../Field'
 import { Icon } from '../ui'
 import { go } from '../router'
 
 export const problem = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
 
-/** Sign-in and sign-up in one form. `onDone` runs once the visitor is signed in. */
+/** Passes every check, so one value at a time can be tested against it. */
+export const goodAccount = { name: 'Ada', email: 'ada@example.com', password: 'long enough' }
+
 /** Chooses between signing in and signing up. */
 export const SignSwitch = ({ up, register = 'Create account', onChange }: { up: boolean; register?: string; onChange: (up: boolean) => void }) => (
   <div className="switch" role="group" aria-label="Sign in or sign up">
@@ -18,18 +22,20 @@ export const SignSwitch = ({ up, register = 'Create account', onChange }: { up: 
 
 export const PreviewNote = () => isPreview && <p className="notice"><b>Preview.</b> Accounts here stay in this browser only. Use a made-up password.</p>
 
-/** Sign-in and sign-up in one form. */
-export function SignIn({ start = 'in', title, only }: { start?: 'in' | 'up'; title?: string; only?: boolean }) {
+/** Sign-in and sign-up in one form. With `only`, just the sign-in, and `above` goes under the heading. */
+export function SignIn({ start = 'in', title = 'Welcome back', about = 'Sign in to book a car and see your trips.', only, above }: { start?: 'in' | 'up'; title?: string; about?: string; only?: boolean; above?: ReactNode }) {
   const { signIn, signUp, draft } = useStore()
   const [mode, setMode] = useState(start)
   const [form, setForm] = useState({ name: draft.name, email: '', password: '' })
+  const [shown, setShown] = useState(false)
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const up = mode === 'up'
   const set = (patch: Partial<typeof form>) => { setForm({ ...form, ...patch }); setError('') }
+  const wrong = mistakes(readAccount, form, goodAccount)
 
-  async function send(e: FormEvent) {
-    e.preventDefault()
+  async function send() {
+    if (sending) return
     setSending(true)
     setError('')
     try {
@@ -41,16 +47,24 @@ export function SignIn({ start = 'in', title, only }: { start?: 'in' | 'up'; tit
   }
 
   return (
-    <form className="sign-in" onSubmit={send}>
-      {!only && <><h1>{title}</h1><SignSwitch up={up} onChange={(yes) => { setMode(yes ? 'up' : 'in'); setError('') }} /></>}
-      {up && <label>Your full name<input id="account-name" autoComplete="name" required value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>}
-      <label>Email<input id="account-email" type="email" autoComplete="email" required value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
-      <label>Password<input id="account-password" type="password" autoComplete={up ? 'new-password' : 'current-password'} required minLength={up ? 8 : undefined}
-        value={form.password} onChange={(e) => set({ password: e.target.value })} />{up && <small>At least 8 characters</small>}</label>
+    <CheckedForm key={mode} className="sign-in" onSend={send}>
+      <div className={up ? 'intro' : 'intro centred'}>
+        {!up && <span className="mark"><Icon name={only ? 'office' : 'car'} /></span>}
+        <h1>{up ? 'Create your account' : title}</h1>
+        <p className="muted">{up ? 'Then choose a company, a car and a driver for your day.' : about}</p>
+      </div>
+      {only ? above : <SignSwitch up={up} onChange={(yes) => { setMode(yes ? 'up' : 'in'); setError('') }} />}
+      <div className="fields">
+        {up && <Field id="account-name" label="Your full name" icon="profile" autoComplete="name" placeholder="Ada Okafor" value={form.name} onChange={(name) => set({ name })} error={wrong.name} />}
+        <Field id="account-email" label="Email" icon="mail" type="email" autoComplete="email" placeholder="you@example.com" value={form.email} onChange={(email) => set({ email })} error={wrong.email} />
+        {up ? <NewPassword value={form.password} onChange={(password) => set({ password })} error={wrong.password} />
+          : <Field id="account-password" label="Password" icon="lock" type="password" autoComplete="current-password" value={form.password} onChange={(password) => set({ password })}
+              error={form.password ? undefined : 'Enter your password.'} shown={shown} onShow={() => setShown(!shown)} />}
+      </div>
       <PreviewNote />
       {error && <p className="error" role="alert">{error}</p>}
-      <Button wide disabled={sending}>{sending ? 'One moment…' : up ? 'Create account' : 'Sign in'}</Button>
-    </form>
+      <Button wide disabled={sending}>{sending ? <Sending>{up ? 'Creating your account' : 'Signing in'}</Sending> : up ? 'Create account' : <>Sign in<Icon name="next" /></>}</Button>
+    </CheckedForm>
   )
 }
 

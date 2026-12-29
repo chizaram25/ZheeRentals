@@ -9,8 +9,9 @@ import { shrink } from '../photo'
 import { go } from '../router'
 import { useStore } from '../store'
 import { Button } from '../Button'
-import { CarPicture, Empty, Icon, Rates } from '../ui'
-import { PreviewNote, problem, SignIn, SignSwitch } from './Account'
+import { CarPicture, Empty, Icon, Rates, type IconName } from '../ui'
+import { CheckedForm, Field, mistakes, NewPassword, Sending } from '../Field'
+import { goodAccount, PreviewNote, problem, SignIn, SignSwitch } from './Account'
 import { status } from './Bookings'
 
 const joining = [
@@ -39,34 +40,37 @@ const fresh = (city: typeof cities[number]): CompanyInput => ({ name: '', city: 
 
 function CompanyFields({ form, set, joined, children }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; joined?: boolean; children?: ReactNode }) {
   const areas = cities.find((c) => c.name === form.city)!.areas
+  const wrong = mistakes(readCompany, form, { ...form, name: 'Good', phone: '08030000000', about: 'Clean cars and drivers' })
   return (
     <div className="fields">
-      <label className="full">Company name<input id="company-name" autoComplete="organization" maxLength={60} value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>
+      <Field id="company-name" label="Company name" icon="office" autoComplete="organization" maxLength={60} value={form.name} onChange={(name) => set({ name })} error={wrong.name} />
       <label>City<select id="company-city" disabled={joined} value={form.city} onChange={(e) => set({ city: e.target.value, area: cities.find((c) => c.name === e.target.value)!.areas[0] })}>
         {cities.map((c) => <option key={c.name}>{c.name}</option>)}</select>{joined && <small>Your cars can only be booked here.</small>}</label>
       <label>Where you keep your cars<select id="company-area" value={form.area} onChange={(e) => set({ area: e.target.value })}>{areas.map((a) => <option key={a}>{a}</option>)}</select></label>
-      <label className="full">Company phone number<input id="company-phone" type="tel" autoComplete="tel" placeholder="0803 123 4567" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /><small>Shown to customers after they book one of your cars.</small></label>
+      <Field id="company-phone" label="Company phone number" icon="phone" type="tel" autoComplete="tel" placeholder="0803 123 4567" value={form.phone} onChange={(phone) => set({ phone })} error={wrong.phone} hint="Shown to customers after they book one of your cars." />
       {children}
-      <label className="full">About your company<textarea id="company-about" rows={2} maxLength={120} placeholder="What you are known for, in one sentence" value={form.about} onChange={(e) => set({ about: e.target.value })} /><small>{form.about.length}/120</small></label>
+      <Field id="company-about" label="About your company" icon="words" rows={2} maxLength={120} placeholder="What you are known for, in one sentence" value={form.about} onChange={(about) => set({ about })} error={wrong.about} hint={`${form.about.length}/120`} />
     </div>
   )
 }
 
 /** What we need to know to check that a company is real. */
 function ProofFields({ form, set }: { form: Proof; set: (patch: Partial<Proof>) => void }) {
-  const field = (id: keyof Proof, name: string, help: string, placeholder = '') => (
-    <label className="full">{name}<input id={`proof-${id}`} value={form[id]} placeholder={placeholder} maxLength={200} onChange={(e) => set({ [id]: e.target.value })} /><small>{help}</small></label>
+  const wrong = mistakes(readProof, form, goodProof)
+  const field = (id: keyof Proof, label: string, icon: IconName, hint: string, placeholder?: string) => (
+    <Field id={`proof-${id}`} label={label} icon={icon} hint={hint} placeholder={placeholder} maxLength={200} value={form[id]} onChange={(value) => set({ [id]: value })} error={wrong[id]} />
   )
   return (
     <div className="fields">
-      {field('cac', 'CAC registration number', 'RC for a company, BN for a business name.', 'RC1234567')}
-      {field('legalName', 'Name on the CAC certificate', 'It can be different from the name customers see.')}
-      {field('address', 'Office address', 'Where we can visit you.')}
-      {field('contact', 'Who should we speak to?', 'The full name of the owner or a manager. They need an ID when we call.')}
+      {field('cac', 'CAC registration number', 'papers', 'RC for a company, BN for a business name.', 'RC1234567')}
+      {field('legalName', 'Name on the CAC certificate', 'papers', 'It can be different from the name customers see.')}
+      {field('address', 'Office address', 'pin', 'Where we can visit you.')}
+      {field('contact', 'Who should we speak to?', 'profile', 'The full name of the owner or a manager. They need an ID when we call.')}
     </div>
   )
 }
 
+const goodProof: Proof = { cac: 'RC1234567', legalName: 'Good Cars', address: '1 Good Road', contact: 'Ada Okafor' }
 const noProof: Proof = { cac: '', legalName: '', address: '', contact: '' }
 
 /** The details of a company, for someone who is signed in. */
@@ -75,11 +79,11 @@ function CompanyForm({ start, joined, action, onDone }: { start: CompanyInput; j
   const [form, setForm] = useState(start)
   const { send, sending, setError, note } = useSending(async () => onDone(await saveCompany(form)))
   return (
-    <form className="company-form" onSubmit={send} onChange={() => setError('')} noValidate>
+    <CheckedForm className="company-form" onSend={send} onEdit={() => setError('')}>
       <CompanyFields form={form} set={(patch) => setForm({ ...form, ...patch })} joined={joined} />
       {note}
-      <Button wide disabled={sending}>{sending ? 'One moment…' : action}</Button>
-    </form>
+      <Button wide disabled={sending}>{sending ? <Sending>One moment</Sending> : action}</Button>
+    </CheckedForm>
   )
 }
 
@@ -88,24 +92,21 @@ function Register({ form, set, onBusy, signedIn }: { form: CompanyInput; set: (p
   const { signUp, saveCompany, saveProof } = useStore()
   const [login, setLogin] = useState({ email: '', password: '' })
   const [proof, setProof] = useState(noProof)
+  const wrong = mistakes(readAccount, { ...goodAccount, ...login }, goodAccount)
   const { send, sending, setError, note } = useSending(async () => {
-    const account = { ...login, name: proof.contact }
-    // Check everything first, so nobody ends up with an account but no company.
-    const wrong = [readCompany({ ...form }), !signedIn && readAccount({ ...account, name: 'Checked below' }), readProof({ ...proof })].find((x) => typeof x === 'string')
-    if (wrong) return setError(wrong as string)
     onBusy(true)
     try {
-      if (!signedIn) await signUp(account)
+      if (!signedIn) await signUp({ ...login, name: proof.contact })
       await saveCompany(form)
       await saveProof(proof)
     } finally { onBusy(false) }
   })
   return (
-    <form className="company-form" onSubmit={send} onChange={() => setError('')} noValidate>
+    <CheckedForm className="company-form" onSend={send} onEdit={() => setError('')}>
       <CompanyFields form={form} set={set}>
         {!signedIn && <>
-          <label>Company email<input id="account-email" type="email" autoComplete="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} /></label>
-          <label>Choose a password<input id="account-password" type="password" autoComplete="new-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} /><small>At least 8 characters</small></label>
+          <Field id="account-email" label="Company email" icon="mail" type="email" autoComplete="email" placeholder="you@example.com" value={login.email} onChange={(email) => setLogin({ ...login, email })} error={wrong.email} />
+          <NewPassword value={login.password} onChange={(password) => setLogin({ ...login, password })} error={wrong.password} />
         </>}
       </CompanyFields>
       <h2>Verify your company</h2>
@@ -114,8 +115,8 @@ function Register({ form, set, onBusy, signedIn }: { form: CompanyInput; set: (p
       <p className="notice"><b>Never send your NIN, BVN or bank PIN.</b> We do not ask for them.</p>
       <PreviewNote />
       {note}
-      <Button wide disabled={sending}>{sending ? 'One moment…' : 'Register my company'}</Button>
-    </form>
+      <Button wide disabled={sending}>{sending ? <Sending>One moment</Sending> : 'Register my company'}</Button>
+    </CheckedForm>
   )
 }
 
@@ -131,6 +132,7 @@ export function Join({ start }: { start: 'in' | 'up' }) {
   const signedIn = before.current
   useEffect(() => { if (company && !busy) go('my-company') }, [company, busy])
   if (user === undefined || company && !busy) return null
+  const tabs = <SignSwitch up={up} register="Register company" onChange={setUp} />
   return (
     <div className="wrap join">
       <div>
@@ -145,9 +147,8 @@ export function Join({ start }: { start: 'in' | 'up' }) {
             </>
           ) : (
             <>
-              <h1>{up ? 'Register your company' : 'Company sign in'}</h1>
-              <SignSwitch up={up} register="Register company" onChange={setUp} />
-              {up ? <Register form={form} set={(patch) => setForm({ ...form, ...patch })} onBusy={setBusy} /> : <SignIn only />}
+              {up ? <><h1>Register your company</h1>{tabs}<Register form={form} set={(patch) => setForm({ ...form, ...patch })} onBusy={setBusy} /></>
+                : <SignIn only title="Company sign in" about="Open your dashboard to see your cars and bookings." above={tabs} />}
             </>
           )}
         </div>
@@ -233,14 +234,14 @@ function Verify({ company }: { company: OwnCompany }) {
     <div className="wrap join">
       <div>
         <a className="back" href="#my-company"><Icon name="back" />Dashboard</a>
-        <form className="panel company-form" onSubmit={send} onChange={() => setError('')} noValidate>
+        <CheckedForm className="panel company-form" onSend={send} onEdit={() => setError('')}>
           <h1>Verify your company</h1>
           <p className="muted">Only the ZheeRentals team sees this.</p>
           <ProofFields form={form} set={(patch) => setForm({ ...form, ...patch })} />
           {company.status === 'live' && !isPreview && <p className="notice">If you change this, your cars are hidden until we have checked it again.</p>}
           {note}
-          <Button wide disabled={sending}>{sending ? 'One moment…' : 'Send for checking'}</Button>
-        </form>
+          <Button wide disabled={sending}>{sending ? <Sending>One moment</Sending> : 'Send for checking'}</Button>
+        </CheckedForm>
       </div>
       <div className="beside">
         <h2>How we check</h2>

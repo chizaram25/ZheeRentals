@@ -81,7 +81,7 @@ export function CustomerSignIn({ then }: { then?: string }) {
   return (
     <div className="narrow">
       <a className="back" href="#welcome"><Icon name="back" />Start page</a>
-      <SignIn start="up" title="Find your car" />
+      <SignIn start="up" />
       <p className="muted">Do you run a car rental company? <a href="#join">Register it here</a>.</p>
     </div>
   )
