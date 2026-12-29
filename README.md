@@ -49,6 +49,6 @@ The server creates its own tables the first time it starts.
 
 **Offers** come off the car and package automatically until their last day. The rule is in `shared/pricing.ts`, so the site and server always agree.
 
-**Tracking is simulated.** Stages follow the clock in `shared/tracking.ts`. There is no real car behind it.
+**Tracking is simulated.** Stages follow the clock in `shared/tracking.ts`. There is no real car behind it. The live map (`src/map/`) moves the car along real driving routes in `routes.json`, over OpenStreetMap tiles.
 
 **Not included:** email confirmation, password reset and real payment. The payment step is a labelled demo and never asks for card details.

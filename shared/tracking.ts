@@ -22,7 +22,8 @@ export function stageTimes(slot: Slot) {
 export function track(slot: Slot, now: Date) {
   const t = stageTimes(slot)
   const stage = [t.assigned, t.leaving, t.pickup, t.done].filter((at) => now >= at).length
-  const minutesAway = Math.max(0, Math.ceil((t.pickup.getTime() - now.getTime()) / 60_000))
-  const travelled = Math.min(1, Math.max(0, 1 - minutesAway / DRIVE_MINUTES))
+  const left = Math.max(0, (t.pickup.getTime() - now.getTime()) / 60_000)
+  const minutesAway = Math.ceil(left)
+  const travelled = Math.min(1, Math.max(0, 1 - left / DRIVE_MINUTES))
   return { stage, minutesAway, travelled }
 }

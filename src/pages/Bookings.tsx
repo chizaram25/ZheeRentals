@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { canCancel, type Booking } from '../../shared/booking.ts'
 import { clock, longDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
@@ -8,6 +8,9 @@ import { useStore } from '../store'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
 import { problem, SignIn } from './Account'
+
+// The map code is only fetched by people who open a booking.
+const LiveMap = lazy(() => import('../map/LiveMap'))
 
 const Facts = ({ b }: { b: Booking }) => (
   <dl>
@@ -78,7 +81,13 @@ export function Bookings() {
   )
 }
 
-const status = (b: Booking) => (b.status === 'cancelled' ? 'Cancelled' : stages[track(b, new Date()).stage])
+const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`
+
+function status(b: Booking) {
+  if (b.status === 'cancelled') return 'Cancelled'
+  const { stage, minutesAway } = track(b, new Date())
+  return stage === 2 ? `Car on the way, ${minutes(minutesAway)} left` : stages[stage]
+}
 
 export function BookingPage({ number }: { number: string }) {
   const { list, setList, instead } = useBookings('Sign in to see this booking')
@@ -91,7 +100,7 @@ export function BookingPage({ number }: { number: string }) {
       <div className="split">
         <div>
           <h1>{car.name}</h1>
-          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} />}
+          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} car={car.name} />}
         </div>
         <aside className="summary">
           <CarPicture car={car} />
@@ -104,41 +113,59 @@ export function BookingPage({ number }: { number: string }) {
 }
 
 const MINUTE = 60_000
+const DEMO_SECONDS = 24
 
-/** Follows the clock. The preview plays the day of the event in a few seconds. */
-function Tracking({ b }: { b: Booking }) {
+/** Follows the clock. The demo drives the whole trip in a few seconds. */
+function Tracking({ b, car }: { b: Booking; car: string }) {
   const [now, setNow] = useState(() => new Date())
   const [playing, setPlaying] = useState(false)
   const times = stageTimes(b)
 
   useEffect(() => {
     if (!playing) {
-      setNow(new Date())
-      const timer = setInterval(() => setNow(new Date()), 30_000)
+      const tick = () => setNow(new Date())
+      tick()
+      const timer = setInterval(tick, 1000)
       return () => clearInterval(timer)
     }
-    const start = times.leaving.getTime() - 8 * MINUTE
-    const frames = [...Array.from({ length: DRIVE_MINUTES + 24 }, (_, i) => start + i * MINUTE), ...Array(12).fill(times.done.getTime())]
-    let i = 0
-    setNow(new Date(frames[0]))
-    const timer = setInterval(() => (++i < frames.length ? setNow(new Date(frames[i])) : setPlaying(false)), 140)
-    return () => clearInterval(timer)
+    const from = times.leaving.getTime(), trip = times.pickup.getTime() - from
+    const began = performance.now()
+    let frame = requestAnimationFrame(function step(at) {
+      const done = Math.max(0, at - began) / 1000 / DEMO_SECONDS
+      setNow(new Date(from + Math.min(done, 1) * trip))
+      // Stay at the door for a moment before going back to the real time.
+      if (done < 1.25) frame = requestAnimationFrame(step)
+      else setPlaying(false)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [playing, b.number])
 
   const { stage, minutesAway, travelled } = track(b, now)
+  const leaves = clock(new Date(times.leaving.getTime() + 60 * MINUTE).toISOString().slice(11, 16)) // Lagos is an hour ahead of UTC
+  const [big, small] = [
+    [`Sets off at ${leaves}`, longDate(b.date)],
+    [`Sets off at ${leaves}`, `Your driver is assigned. Pickup is at ${clock(b.time)}.`],
+    [`${minutes(minutesAway)} away`, `Your ${car} is on the way and arrives at ${clock(b.time)}.`],
+    ['Your car is here', `Your driver is waiting in ${b.area}.`],
+    ['Trip finished', 'Thank you for choosing ZheeRentals.'],
+  ][stage]
   const lines = [
     'We have your booking and the car is reserved.',
     'Assigned the day before your event.',
-    stage === 2 ? `Arriving in ${minutesAway} min` : `Sets off about ${DRIVE_MINUTES} minutes before pickup.`,
+    stage === 2 ? `Arriving in ${minutes(minutesAway)}` : `Sets off about ${DRIVE_MINUTES} minutes before pickup.`,
     `Pickup at ${clock(b.time)}, ${longDate(b.date)}`,
     'Thank you for choosing ZheeRentals.',
   ]
   return (
     <>
-      <div className="route" aria-hidden="true">
-        <div className="road"><i style={{ width: `${travelled * 100}%` }} /><span style={{ left: `${travelled * 100}%` }}><Icon name="car" /></span></div>
-        <p><span>ZheeRentals garage</span><span>{b.area}</span></p>
-      </div>
+      <section className="tracker" aria-label="Follow your car">
+        <div className="eta">
+          <p role="status"><b>{big}</b><span>{small}</span></p>
+          <Button line onClick={() => setPlaying(!playing)}>{playing ? 'Stop the demo' : 'Play a demo trip'}</Button>
+        </div>
+        <Suspense fallback={<div className="map" />}><LiveMap area={b.area} travelled={travelled} moving={stage === 2} /></Suspense>
+        <p className="muted">This is a portfolio project, so the car is simulated: it follows the clock along the real roads. The pin marks the area, not your exact address.</p>
+      </section>
       <ol className="stages">
         {stages.map((name, i) => (
           <li key={name} className={i < stage || stage === 4 ? 'done' : ''} aria-current={i === stage ? 'step' : undefined}>
@@ -146,10 +173,6 @@ function Tracking({ b }: { b: Booking }) {
           </li>
         ))}
       </ol>
-      <div className="notice sim">
-        <p><b>Simulated tracking.</b> The stages follow the clock, because this portfolio project has no real cars to follow.</p>
-        <Button line onClick={() => setPlaying(!playing)}>{playing ? 'Stop' : 'Play the event day'}</Button>
-      </div>
     </>
   )
 }

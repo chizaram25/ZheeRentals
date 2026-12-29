@@ -131,7 +131,7 @@ function Estimate() {
 const day = [
   ['When you book', 'The car is held for you. Nobody else can take it for that time.'],
   ['The day before', 'Your driver is assigned, and it shows on your booking page.'],
-  [`${DRIVE_MINUTES} minutes before pickup`, 'The car sets off and you can follow it, with the minutes left.'],
+  [`${DRIVE_MINUTES} minutes before pickup`, 'The car sets off and you can follow it on a map, with the minutes left.'],
   ['At pickup', 'Your driver stays with the car for the whole hire.'],
 ]
 

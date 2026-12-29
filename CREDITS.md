@@ -38,3 +38,7 @@ Every photo is from Pexels, cropped:
 ## Glass buttons
 
 The look of the buttons is based on [OneKit UI](https://onekitui.com)'s glass button, redrawn in CSS.
+
+## Map
+
+Street map tiles come from OpenStreetMap (https://www.openstreetmap.org/copyright). The driving routes in `src/map/routes.json` were worked out once with the OSRM demo server, from OpenStreetMap data.
