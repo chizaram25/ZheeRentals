@@ -16,7 +16,7 @@
 html { scroll-padding: 90px 0 110px; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 400 var(--base)/1.6 var(--text); overflow-x: clip; }
 #root { min-height: 100vh; display: flex; flex-direction: column; }
-main { flex: 1; }
+main { flex: 1; overflow-x: clip; }
 img { max-width: 100%; display: block; }
 a { color: inherit; }
 h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
@@ -102,6 +102,13 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--red); }
 .hero-video :is(img, video) { object-fit: cover; object-position: 60% 0; }
 .hero-video video { opacity: 0; transition: opacity .6s; }
 .hero-video video.on { opacity: 1; }
+/* The video falls behind a little as the page scrolls away from it */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    .hero-video :is(img, video) { animation: drift linear both; animation-timeline: scroll(root); animation-range: 0 700px; }
+  }
+}
+@keyframes drift { to { transform: translateY(110px); } }
 /* Darkens the side the words sit on, so they stay readable over every shot */
 .hero-video::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, #140d0be0, #140d0bb3 38%, #140d0b33 72%, #140d0b1a); }
 .hero-video button { position: absolute; z-index: 1; top: 20px; right: 28px; width: 44px; height: 44px; display: grid; place-items: center; border: 1px solid #ffffff80; border-radius: 50%; background: #140d0b80; color: #fff; cursor: pointer; }

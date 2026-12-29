@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react'
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/red-hat-display'
 import '@fontsource-variable/red-hat-text'
 import './style.css'
 import { areas, cars, findCar, occasions } from './data'
+import { revealOnScroll } from './reveal'
 import { useRoute } from './router'
 import { StoreProvider } from './store'
 import { Icon, Logo, type IconName } from './ui'
@@ -44,6 +46,8 @@ function Page({ route }: { route: string }) {
 
 function App() {
   const route = useRoute()
+  const main = useRef<HTMLElement>(null)
+  useEffect(() => revealOnScroll(main.current!), [])
   return (
     <>
       <header className="glass">
@@ -55,7 +59,7 @@ function App() {
       <nav className="main-menu glass" aria-label="Main">
         {menu.map((m) => <a key={m.route} href={`#${m.route}`} aria-current={current(route) === m.route ? 'page' : undefined}><Icon name={m.icon} />{m.name}</a>)}
       </nav>
-      <main><Page route={route} /></main>
+      <main ref={main}><Page route={route} /></main>
       <footer>
         <div><Logo /><p>Cars with a driver for weddings, graduations and events in Lagos.</p></div>
         <nav aria-label="Cars"><b>Cars</b>{cars.map((c) => <a key={c.id} href={`#car-${c.id}`}>{c.name}</a>)}</nav>
