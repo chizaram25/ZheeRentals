@@ -3,7 +3,7 @@ import { validPhone } from '../../shared/booking.ts'
 import { companyOf, durations, extras, findCar, findDuration, findOccasion, occasions, type Car, type Occasion } from '../data'
 import { offerFor } from '../../shared/catalog.ts'
 import { clock, firstDate, lagosToday, lastDate, longDate, pickupTimes } from '../../shared/dates.ts'
-import { naira, quote } from '../../shared/pricing.ts'
+import { naira, packageChange, quote } from '../../shared/pricing.ts'
 import { api } from '../api/index.ts'
 import { bookingSteps, missingStep, useStore } from '../store'
 import { go } from '../router'
@@ -101,7 +101,7 @@ export function BookStep({ route }: { route: string }) {
     <div className="tiles" key="package" role="radiogroup" aria-label="Occasion">
       {occasions.filter((o) => car.occasions.includes(o.id)).map((o) => (
         <Tile key={o.id} type="radio" name="package" id={`package-${o.id}`} image={o.image} title={`${o.name} package`} line={offerLine(o.id) ?? o.line}
-          side={`${naira(car.dayRate + o.adjustment)} a day`} checked={draft.occasion === o.id} onChange={() => update({ occasion: o.id })} />
+          side={`${naira(car.dayRate + packageChange(o, car.dayRate))} a day`} checked={draft.occasion === o.id} onChange={() => update({ occasion: o.id })} />
       ))}
     </div>,
     <div className="fields" key="date">
@@ -130,6 +130,7 @@ export function BookStep({ route }: { route: string }) {
       <label>Pickup area in {city.name}<select id="book-area" value={draft.area} onChange={(e) => update({ area: e.target.value })}>{city.areas.map((a) => <option key={a}>{a}</option>)}</select></label>
       <label>Street and building<input id="book-address" autoComplete="street-address" required value={draft.address} onChange={(e) => update({ address: e.target.value })} /></label>
       <label className="full">Special requests (optional)<textarea id="book-requests" rows={3} maxLength={200} value={draft.requests} onChange={(e) => update({ requests: e.target.value })} /><small>{draft.requests.length}/200</small></label>
+      <p className="full muted">We share these with {companyOf(car).name}, so they can find you on the day.</p>
     </div>,
     <div key="checkout">
       {at === 4 && <dl className="review">

@@ -1,6 +1,10 @@
 import type { Booking, BookingInput, Slot, User } from '../../shared/booking.ts'
+import type { Company } from '../../shared/catalog.ts'
+import type { Applicant, CarInput, CompanyInput, Garage, ListedCar } from '../../shared/company.ts'
 
-export interface Profile { user: User | null; favourites: string[] }
+/** `company` is the name of the rental company the person runs, if any. `owner` may approve companies. */
+export interface Profile { user: User | null; favourites: string[]; company: string | null; owner: boolean }
+export const nobody: Profile = { user: null, favourites: [], company: null, owner: false }
 
 export interface Api {
   me(): Promise<Profile>
@@ -13,8 +17,19 @@ export interface Api {
   setFavourite(carId: string, on: boolean): Promise<void>
   busy(slot: Slot): Promise<string[]>
   bookings(): Promise<Booking[]>
-  book(input: BookingInput): Promise<Booking>
+  /** `seen` is the total the visitor agreed to. */
+  book(input: BookingInput & { seen: number }): Promise<Booking>
   cancel(number: string): Promise<Booking>
+  /** Companies that joined, and their cars. */
+  catalog(): Promise<{ companies: Company[]; cars: ListedCar[] }>
+  garage(): Promise<Garage>
+  saveCompany(input: CompanyInput): Promise<Garage>
+  /** Adds a car, or changes the one with this id. */
+  saveCar(input: CarInput, id?: string): Promise<void>
+  hideCar(id: string, hidden: boolean): Promise<void>
+  deleteCar(id: string): Promise<void>
+  applicants(): Promise<Applicant[]>
+  setLive(companyId: string, live: boolean): Promise<void>
 }
 
 /** An error with a message that is safe to show to the visitor. */

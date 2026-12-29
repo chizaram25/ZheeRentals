@@ -15,8 +15,6 @@ import { Button } from '../Button'
 import { HeroVideo } from '../HeroVideo'
 import { Faq, OfferCards } from './More'
 
-const cheapest = Math.min(...cars.map((c) => c.dayRate))
-
 function Search() {
   const { draft, update } = useStore()
   return (
@@ -107,8 +105,9 @@ const day = [
 ]
 
 export function Home() {
-  const { city } = useStore()
+  const { city, company } = useStore()
   const here = cars.filter((c) => companyOf(c).city === city.name)
+  const cheapest = Math.min(...cars.map((c) => c.dayRate))
   return (
     <>
       <section className="hero">
@@ -161,6 +160,12 @@ export function Home() {
       <section className="wrap ask-first">
         <div><h2>Before you book</h2><p>Short answers on drivers, cancelling and prices.</p><Button line href="#help">See all questions</Button></div>
         <Faq count={4} />
+      </section>
+      <section className="band">
+        <div className="wrap invite">
+          <div><h2>Do you run a car rental company?</h2><p>List your cars in Lagos, Abuja or Port Harcourt, set your own prices, and see every booking in one place.</p></div>
+          <Button href={company ? '#my-company' : '#join'}>{company ? 'Go to your company' : 'List your cars'}</Button>
+        </div>
       </section>
     </>
   )

@@ -1,11 +1,13 @@
-import { canCancel, clashes, passwordOk, PASSWORD_RULE, readAccount, readBooking, type Booking, type Slot } from '../../shared/booking.ts'
+import { blockedWindow, canCancel, clashes, passwordOk, PASSWORD_RULE, readAccount, readBooking, type Booking, type Slot } from '../../shared/booking.ts'
 import { addDays, firstDate, fromKey, toKey } from '../../shared/dates.ts'
-import { ApiError, type Api, type Profile } from './types.ts'
+import { findOffered } from '../../shared/catalog.ts'
+import { maxCars, photoAlt, readCar, readCompany, type OwnCar, type OwnCompany } from '../../shared/company.ts'
+import { ApiError, nobody, type Api, type Profile } from './types.ts'
 
 // Stands in for the server in the preview build. It follows the same rules but
 // keeps everything in this browser, so nothing here is shared or secure.
 
-interface Member { name: string; email: string; salt: string; hash: string; favourites: string[]; bookings: Booking[] }
+interface Member { name: string; email: string; salt: string; hash: string; favourites: string[]; bookings: Booking[]; company?: OwnCompany; cars?: OwnCar[] }
 interface Saved { members: Member[]; current: string | null }
 
 const KEY = 'zheerentals-preview'
@@ -16,7 +18,10 @@ function read(): Saved {
 }
 function write(saved: Saved) {
   memory = saved
-  try { localStorage.setItem(KEY, JSON.stringify(saved)) } catch { /* private browsing: keep going in memory */ }
+  try { localStorage.setItem(KEY, JSON.stringify(saved)) } catch {
+    // Full, most likely with car photos. Without anything saved we are in private browsing, so keep going in memory.
+    if (localStorage.getItem(KEY)) throw new ApiError(507, 'This preview has run out of room in your browser. Use fewer photos.')
+  }
 }
 
 async function digest(password: string, salt: string) {
@@ -26,7 +31,7 @@ async function digest(password: string, salt: string) {
   return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-const profile = (m?: Member): Profile => ({ user: m ? { name: m.name, email: m.email } : null, favourites: m?.favourites ?? [] })
+const profile = (m?: Member): Profile => (m ? { user: { name: m.name, email: m.email }, favourites: m.favourites, company: m.company?.name ?? null, owner: false } : nobody)
 const member = (s: Saved) => s.members.find((m) => m.email === s.current)
 function signedIn(s: Saved) {
   const m = member(s)
@@ -43,6 +48,16 @@ const taken = (s: Saved) => [
   { carId: 'ghost', ...sampleSlot() },
   ...s.members.flatMap((m) => m.bookings).filter((b) => b.status === 'confirmed'),
 ]
+
+/** Cars of companies made in this browser. They go live at once, because nobody else can see them. */
+const showing = (s: Saved) => s.members.flatMap((m) => (m.cars ?? []).filter((c) => !c.hidden).map((car) => ({ car, company: m.company! })))
+const offered = (s: Saved, id: string) => findOffered(id) ?? showing(s).find((o) => o.car.id === id)
+const allBookings = (s: Saved) => s.members.flatMap((m) => m.bookings)
+function garage(s: Saved) {
+  const { company = null, cars = [] } = signedIn(s)
+  return { company, cars, bookings: allBookings(s).filter((b) => cars.some((c) => c.id === b.carId)) }
+}
+const shortId = () => crypto.randomUUID().slice(0, 8)
 
 export const browserApi: Api = {
   async me() { return profile(member(read())) },
@@ -90,7 +105,7 @@ export const browserApi: Api = {
   async busy(slot) { return [...new Set(taken(read()).filter((b) => clashes(b, slot)).map((b) => b.carId))] },
   async bookings() { return signedIn(read()).bookings },
   async book(raw) {
-    const s = read(), m = signedIn(s), input = readBooking({ ...raw })
+    const s = read(), m = signedIn(s), input = readBooking({ ...raw }, offered(s, raw.carId))
     if (typeof input === 'string') throw new ApiError(400, input)
     if (taken(s).some((b) => b.carId === input.carId && clashes(b, input)))
       throw new ApiError(409, 'Someone has just booked this car for that time. Choose another time or car.')
@@ -108,4 +123,40 @@ export const browserApi: Api = {
     write(s)
     return b
   },
+  async catalog() {
+    const list = showing(read())
+    return { companies: [...new Set(list.map((o) => o.company))], cars: list.map((o) => o.car) }
+  },
+  async garage() { return garage(read()) },
+  async saveCompany(raw) {
+    const s = read(), m = signedIn(s), input = readCompany({ ...raw, city: m.company?.city ?? raw.city })
+    if (typeof input === 'string') throw new ApiError(400, input)
+    m.company = { id: m.company?.id ?? `own-${shortId()}`, status: 'live', ...input }
+    write(s)
+    return garage(s)
+  },
+  async saveCar(raw, id) {
+    const s = read(), m = signedIn(s), input = readCar({ ...raw })
+    if (typeof input === 'string') throw new ApiError(400, input)
+    if (!m.company) throw new ApiError(404, 'Add your company first.')
+    const cars = m.cars ??= [], old = cars.find((c) => c.id === id)
+    if (!old && cars.length >= maxCars('live')) throw new ApiError(409, `You can list up to ${maxCars('live')} cars.`)
+    const car: OwnCar = { ...input, id: old?.id ?? `own-${shortId()}`, company: m.company.id, hidden: old?.hidden ?? false, photos: input.photos.map((src, i) => ({ src, alt: photoAlt(input, i) })) }
+    m.cars = old ? cars.map((c) => (c === old ? car : c)) : [...cars, car]
+    write(s)
+  },
+  async hideCar(id, hidden) {
+    const s = read(), car = signedIn(s).cars?.find((c) => c.id === id)
+    if (car) car.hidden = hidden
+    write(s)
+  },
+  async deleteCar(id) {
+    const s = read(), m = signedIn(s)
+    if (allBookings(s).some((b) => b.carId === id && b.status === 'confirmed' && blockedWindow(b).to > new Date()))
+      throw new ApiError(409, 'This car still has a booking to finish. Hide it to stop new bookings.')
+    m.cars = m.cars?.filter((c) => c.id !== id)
+    write(s)
+  },
+  async applicants() { return [] },
+  async setLive() {},
 }

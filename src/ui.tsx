@@ -21,6 +21,9 @@ const paths = {
   tag: 'M4 4h8l8 8-8 8-8-8zM8.500 8.500h.01',
   help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.4-1 .8-1 1.700M12 16.800v.01',
   settings: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM9 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  plus: 'M12 5v14M5 12h14',
+  close: 'M6 6l12 12M18 6 6 18',
+  phone: 'M6 3h4l1.500 5-2.500 1.500a12 12 0 0 0 5.500 5.500L16 12.500l5 1.500v4c0 1.500-1 3-3 3C10 21 3 14 3 6c0-2 1.500-3 3-3z',
   pin: 'M12 21s7-6.500 7-11.500a7 7 0 0 0-14 0C5 14.500 12 21 12 21zM12 12a2.500 2.500 0 1 0 0-5 2.500 2.500 0 0 0 0 5z',
 }
 export type IconName = keyof typeof paths
@@ -41,8 +44,8 @@ export const Logo = () => (
   </span>
 )
 
-export const CarPicture = ({ car }: { car: Car }) => (
-  <div className="picture"><img loading="lazy" src={car.photos[0].src} alt={car.photos[0].alt} /></div>
+export const CarPicture = ({ car }: { car: Pick<Car, 'photos'> }) => (
+  <div className="picture">{car.photos[0] ? <img loading="lazy" src={car.photos[0].src} alt={car.photos[0].alt} /> : <Icon name="car" />}</div>
 )
 
 export function Heart({ car }: { car: Car }) {
@@ -56,7 +59,7 @@ export function Heart({ car }: { car: Car }) {
 }
 
 /** What the car alone costs for each length of hire. */
-export const Rates = ({ car }: { car: Car }) => (
+export const Rates = ({ car }: { car: Pick<Car, 'dayRate'> }) => (
   <dl className="rates">
     {durations.map((d) => <div key={d.id}><dt>{d.name}</dt><dd>{naira(Math.round(car.dayRate * d.share))}</dd></div>)}
   </dl>

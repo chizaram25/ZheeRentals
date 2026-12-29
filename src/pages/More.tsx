@@ -46,6 +46,7 @@ const questions = [
   ['How is the price worked out?', `It starts from the car's day rate. A 3-hour hire costs 50% of it, 6 hours 70% and 12 hours 85%. We then add your package and extras, take off any offer, and add a ${naira(SERVICE_FEE)} service fee. You see every line before you confirm.`],
   ['Why is a car unavailable when its booking has finished?', `The company keeps each car back for ${TURNAROUND_HOURS} hours after a hire to clean it and drive it back.`],
   ['Where do you pick up?', `${cities.map((c) => `In ${c.name}: ${c.areas.join(', ')}.`).join(' ')} Choose your area when you book.`],
+  ['How can my rental company join?', 'Choose List your cars, create an account and add your company and cars. We check each new company before customers can see it.'],
   ['How do I pay?', 'You can choose card, bank transfer or cash to the driver. Payment is a demo in this project, so no money is ever taken.'],
 ]
 

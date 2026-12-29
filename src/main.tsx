@@ -6,7 +6,7 @@ import './style.css'
 import { cities, companies, findCar, occasions } from './data'
 import { revealOnScroll } from './reveal'
 import { useRoute } from './router'
-import { StoreProvider } from './store'
+import { StoreProvider, useStore } from './store'
 import { Icon, Logo, type IconName } from './ui'
 import { CarDetails, Cars, Favourites } from './pages/Browse'
 import { Home } from './pages/Home'
@@ -14,6 +14,7 @@ import { BookStep } from './pages/Book'
 import { BookingPage, Bookings, Confirmed } from './pages/Bookings'
 import { Profile, Settings } from './pages/Account'
 import { Help, Offers } from './pages/More'
+import { Approve, Join, MyCompany } from './pages/MyCompany'
 
 const menu: { route: string; name: string; icon: IconName }[] = [
   { route: 'home', name: 'Home', icon: 'home' },
@@ -23,9 +24,13 @@ const menu: { route: string; name: string; icon: IconName }[] = [
 ]
 
 /** The menu item to light up for a page. */
-const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : route === 'account-settings' ? 'profile' : route)
+const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|my-company|companies-waiting)/.test(route) ? 'profile' : route)
 
 function Page({ route }: { route: string }) {
+  const { ready } = useStore()
+  // A car or company that joined can only be found once the list has arrived.
+  if (!ready && /^(car-|company-|cars|book|favourites)/.test(route)) return null
+  if (route.startsWith('my-company')) return <MyCompany route={route} />
   const car = findCar(route.replace(/^car-/, ''))
   if (route.startsWith('car-') && car) return <CarDetails key={car.id} car={car} />
   const company = companies.find((c) => `company-${c.id}` === route)
@@ -40,6 +45,8 @@ function Page({ route }: { route: string }) {
     case 'favourites': return <Favourites />
     case 'profile': return <Profile />
     case 'account-settings': return <Settings />
+    case 'join': return <Join />
+    case 'companies-waiting': return <Approve />
     case 'offers': return <Offers />
     case 'help': return <Help />
     default: return <Home />
@@ -47,6 +54,8 @@ function Page({ route }: { route: string }) {
 }
 
 function App() {
+  const { company } = useStore()
+  const own = company ? ['my-company', 'Your company'] : ['join', 'List your cars']
   const route = useRoute()
   const main = useRef<HTMLElement>(null)
   useEffect(() => revealOnScroll(main.current!), [])
@@ -55,7 +64,7 @@ function App() {
       <header className="glass">
         <a href="#home" aria-label="ZheeRentals home"><Logo /></a>
         <nav className="browse" aria-label="Browse">
-          {[['cars', 'Rental companies'], ['offers', 'Offers'], ['help', 'Help']].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={route.split('-')[0].replace('company', 'cars') === to ? 'page' : undefined}>{name}</a>)}
+          {[['cars', 'Rental companies'], ['offers', 'Offers'], ['help', 'Help'], own].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={(route.startsWith('my-company') ? 'my-company' : route.split('-')[0].replace('company', 'cars')) === to ? 'page' : undefined}>{name}</a>)}
         </nav>
       </header>
       <nav className="main-menu glass" aria-label="Main">
@@ -64,11 +73,11 @@ function App() {
       <main ref={main}><Page route={route} /></main>
       <footer>
         <div><Logo /><p>Book cars with a driver from rental companies in Lagos, Abuja and Port Harcourt.</p></div>
-        <nav aria-label="Rental companies"><b>Rental companies</b>{companies.map((c) => <a key={c.id} href={`#company-${c.id}`}>{c.name}</a>)}</nav>
+        <nav aria-label="Rental companies"><b>Rental companies</b>{companies.slice(0, 7).map((c) => <a key={c.id} href={`#company-${c.id}`}>{c.name}</a>)}</nav>
         <nav aria-label="Occasions"><b>Occasions</b>{occasions.map((o) => <a key={o.id} href={`#cars-${o.id}`}>{o.name}</a>)}<a href="#offers">Offers</a></nav>
-        <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a></nav>
+        <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a><a href={`#${own[0]}`}>{own[1]}</a></nav>
         <div><b>Cities</b>{cities.map((c) => <span key={c.name}>{c.name}</span>)}</div>
-        <p className="small">A portfolio project. The companies, cars, prices and bookings are sample data.</p>
+        <p className="small">A portfolio project. It opens with sample companies and cars, and payment is a demo.</p>
       </footer>
     </>
   )

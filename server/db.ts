@@ -1,7 +1,10 @@
 import { readFile } from 'node:fs/promises'
 
+export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>
 export interface Db {
-  query(sql: string, params?: unknown[]): Promise<{ rows: any[] }>
+  query: Query
+  /** Runs everything `work` does, or nothing at all if it throws. */
+  together<T>(work: (query: Query) => Promise<T>): Promise<T>
   close(): Promise<void>
 }
 
@@ -15,11 +18,32 @@ export async function openDb(folder?: string): Promise<Db> {
     // A sleeping database drops idle connections. The pool replaces them, so just note it.
     pool.on('error', (e) => console.warn('Lost an idle database connection:', e.message))
     await pool.query(await schema())
-    return { query: (sql, params) => pool.query(sql, params), close: () => pool.end() }
+    return {
+      query: (sql, params) => pool.query(sql, params),
+      async together(work) {
+        const client = await pool.connect()
+        try {
+          await client.query('BEGIN')
+          const result = await work((sql, params) => client.query(sql, params))
+          await client.query('COMMIT')
+          client.release()
+          return result
+        } catch (e) {
+          // If even the rollback fails, the connection is broken, so do not put it back in the pool.
+          await client.query('ROLLBACK').then(() => client.release(), (broken) => client.release(broken))
+          throw e
+        }
+      },
+      close: () => pool.end(),
+    }
   }
   const { PGlite } = await import('@electric-sql/pglite')
   const { btree_gist } = await import('@electric-sql/pglite/contrib/btree_gist')
   const lite = await PGlite.create({ dataDir: folder, extensions: { btree_gist } })
   await lite.exec(await schema())
-  return { query: (sql, params) => lite.query(sql, params), close: () => lite.close() }
+  return {
+    query: (sql, params) => lite.query(sql, params),
+    together: (work) => lite.transaction((t) => work((sql, params) => t.query(sql, params))) as never,
+    close: () => lite.close(),
+  }
 }

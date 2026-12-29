@@ -3,7 +3,10 @@ import { areas, cars, carsOf, cities, companies, findCar, findOccasion } from '.
 import { quote } from '../shared/pricing.ts'
 import { addDays, clock, firstDate, lagosToday, pickupTimes, toKey } from '../shared/dates.ts'
 import { canCancel, clashes, type Booking } from '../shared/booking.ts'
-import routes from './map/routes.json'
+import abuja from './map/areas/abuja.json'
+import lagos from './map/areas/lagos.json'
+import portHarcourt from './map/areas/port-harcourt.json'
+import { readCar, readCompany } from '../shared/company.ts'
 import { track } from '../shared/tracking.ts'
 import { missingStep, emptyDraft } from './store'
 
@@ -22,6 +25,8 @@ describe('quote', () => {
     const q = quote(sClass, findOccasion('graduation')!, '3h', ['champagne'], during)
     expect([q.discount, q.total]).toEqual([18750, 125000 - 18750 + 150000 + 20000])
   })
+  it('never takes more than half the hire off a cheaper car', () =>
+    expect(quote({ ...sClass, dayRate: 40000 }, findOccasion('graduation')!, '3h', [], after).total).toBe(20000 - 10000 + 20000))
   it('has no offer on VIP events', () => expect(quote(sClass, findOccasion('vip')!, 'day', [], during).discount).toBe(0))
 })
 
@@ -65,17 +70,37 @@ describe('track', () => {
 
 describe('cities', () => {
   it('never share an area name', () => expect(new Set(areas).size).toBe(areas.length))
-  it('have rental companies, each with cars and a road on the map to every area', () => {
+  it('have rental companies, each with cars and based in one of its areas', () => {
     for (const city of cities) expect(companies.some((c) => c.city === city.name), city.name).toBe(true)
     for (const c of companies) {
       expect(carsOf(cars, c).length, c.name).toBeGreaterThan(0)
-      const roads = (routes as Record<string, Record<string, number[][]>>)[c.id]
-      expect(Object.keys(roads).sort()).toEqual([...cities.find((x) => x.name === c.city)!.areas].sort())
-      expect(new Set(Object.values(roads).map((r) => String(r[0]))).size, c.name).toBe(1)
+      expect(cities.find((x) => x.name === c.city)!.areas, c.name).toContain(c.area)
+    }
+  })
+  it('have a road on the map between every two areas', () => {
+    const roads: Record<string, Record<string, Record<string, number[][]>>> = { Lagos: lagos, Abuja: abuja, 'Port Harcourt': portHarcourt }
+    for (const { name, areas } of cities) for (const from of areas) for (const to of areas) {
+      expect(roads[name][from][to].length, `${from} to ${to}`).toBeGreaterThan(2)
+      expect(String(roads[name][from][to].at(-1)), to).toBe(String(roads[name][areas[0]][to].at(-1)))
     }
   })
   it('own each car once', () => {
     expect(new Set(cars.map((c) => c.id)).size).toBe(cars.length)
     expect(cars.every((c) => companies.some((x) => x.id === c.company))).toBe(true)
+  })
+})
+
+describe('what a company sends', () => {
+  const car = { name: 'Toyota Prado', body: 'SUV', seats: 7, dayRate: 280000, blurb: 'Silver, with three rows of seats.', features: [' Air conditioning ', ''], occasions: ['vip', 'nonsense'], photos: ['data:image/jpeg;base64,/9j/4AAQ'] }
+  it('is tidied', () => expect(readCar(car)).toMatchObject({ features: ['Air conditioning'], occasions: ['vip'] }))
+  it('is refused when something is missing or wrong', () => {
+    for (const bad of [{ name: '' }, { body: 'Tank' }, { seats: 0 }, { seats: 2.5 }, { dayRate: 100 }, { dayRate: 'free' }, { blurb: '' }, { occasions: [] }, { photos: [] },
+      { photos: Array(4).fill(car.photos[0]) }, { photos: ['data:image/svg+xml;base64,PHN2Zz4='] }, { photos: ['data:image/jpeg;base64,PHN2Zz4='] }, { photos: [`data:image/jpeg;base64,/9j/${'A'.repeat(600000)}`] }])
+      expect(typeof readCar({ ...car, ...bad }), JSON.stringify(bad).slice(0, 80)).toBe('string')
+  })
+  it('keeps a company in an area of its own city', () => {
+    const company = { name: 'Test Cars', city: 'Abuja', area: 'Jabi', phone: '08031234567', about: 'Cars for every occasion.' }
+    expect(readCompany(company)).toEqual(company)
+    expect(typeof readCompany({ ...company, area: 'Yaba' })).toBe('string')
   })
 })

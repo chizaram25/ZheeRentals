@@ -1,6 +1,6 @@
 # ZheeRentals
 
-A portfolio web app that connects people with car rental companies in Lagos, Abuja and Port Harcourt. Visitors pick a city, choose a company, and book one of its cars with a driver. Every car belongs to one company and can only be booked in that company's city. The companies are placeholders, listed in `shared/catalog.ts`.
+A portfolio web app that connects people with car rental companies in Lagos, Abuja and Port Harcourt. Visitors pick a city, choose a company, and book one of its cars with a driver. Every car belongs to one company and can only be booked in that company's city. Companies can join through the site, add their own cars and see their bookings. The site opens with sample companies, listed in `shared/catalog.ts`.
 
 React, TypeScript and Vite on the front. A small Hono server and Postgres behind it.
 
@@ -21,6 +21,7 @@ To run it as one app: `npm run build`, then `npm start`.
 | --- | --- |
 | `DATABASE_URL` | Uses this Postgres database (needs the `btree_gist` extension) |
 | `PORT` | Server port, 3001 by default |
+| `OWNER_EMAIL` | The account that approves new rental companies |
 | `NODE_ENV=production` | Sends the sign-in cookie over HTTPS only |
 
 `npm run build:preview` makes a version that runs without the server. It keeps accounts and bookings in the visitor's own browser.
@@ -33,22 +34,26 @@ To run it as one app: `npm run build`, then `npm start`.
 2. On Render, create a Blueprint from this repository.
 3. Paste the connection string when Render asks for `DATABASE_URL`.
 
-The server creates its own tables the first time it starts.
+The server creates its own tables the first time it starts, and adds new ones after an update.
+
+To approve rental companies, first create an account on the site with your email. Then set `OWNER_EMAIL` to that email on Render. Your profile page then shows **Approve companies**. Create the account first: emails are not confirmed, so anyone could sign up with an address that is still free.
 
 ## How it works
 
 - `shared/`: catalogue, price rule and booking checks, used by both the site and the server
-- `server/`: accounts, favourites, availability and bookings
+- `server/`: accounts, favourites, availability, bookings and rental companies
 - `src/`: the site
 
 **No double bookings.** Each booking stores the time it keeps the car off the road, including two hours to get it ready again. A Postgres exclusion constraint refuses two overlapping bookings of one car, even if two people confirm at the same moment.
 
-**Prices are worked out on the server**, never taken from the browser.
+**Rental companies** are hidden until the owner approves them. A company only ever sees its own cars and bookings, looked up from the signed-in account. Car photos are shrunk in the browser and stored in the database, up to three for each car. Bookings keep the name of the car and company, so they still read well if a car is removed.
+
+**Prices are worked out on the server**, never taken from the browser. If a company changes a price while someone is booking, the new total is shown before they confirm.
 
 **Accounts.** Passwords are stored as salted scrypt hashes. The sign-in cookie cannot be read by scripts, and only a hash of it is stored. Eight wrong passwords lock an email for 15 minutes.
 
 **Offers** come off the car and package automatically until their last day. The rule is in `shared/pricing.ts`, so the site and server always agree.
 
-**Tracking is simulated.** Stages follow the clock in `shared/tracking.ts`. There is no real car behind it. The live map (`src/map/`) moves the car along real driving routes in `routes.json`, over OpenStreetMap tiles.
+**Tracking is simulated.** Stages follow the clock in `shared/tracking.ts`. There is no real car behind it. The live map (`src/map/`) moves the car along real driving routes between pickup areas (`src/map/areas/`), over OpenStreetMap tiles.
 
 **Not included:** email confirmation, password reset and real payment. The payment step is a labelled demo and never asks for card details.

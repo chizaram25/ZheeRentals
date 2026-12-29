@@ -3,7 +3,7 @@ import { canCancel, type Booking } from '../../shared/booking.ts'
 import { clock, longDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES, stages, stageTimes, track } from '../../shared/tracking.ts'
-import { cityOf, companyOf, findCar, findDuration, findOccasion, type Car } from '../data'
+import { cityOf, companies, findCar, findDuration, findOccasion } from '../data'
 import { useStore } from '../store'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
@@ -12,9 +12,16 @@ import { problem, SignIn } from './Account'
 // The map code is only fetched by people who open a booking.
 const LiveMap = lazy(() => import('../map/LiveMap'))
 
+/** The car as it was booked. Its company may have hidden or removed it since. */
+function booked(b: Booking) {
+  const car = findCar(b.carId), owner = companies.find((c) => c.id === car?.company)
+  return { name: b.carName ?? car?.name ?? 'Your car', photos: car?.photos ?? [], company: b.companyName ?? owner?.name ?? 'The rental company', from: owner?.area ?? cityOf(b.area).areas[0] }
+}
+
 const Facts = ({ b }: { b: Booking }) => (
   <dl>
-    <div><dt>Rental company</dt><dd>{companyOf(findCar(b.carId)!).name}</dd></div>
+    <div><dt>Rental company</dt><dd>{booked(b).company}</dd></div>
+    {b.companyPhone && <div><dt>Company phone</dt><dd><a href={`tel:${b.companyPhone.replace(/[^+\d]/g, '')}`}>{b.companyPhone}</a></dd></div>}
     <div><dt>Occasion</dt><dd>{findOccasion(b.occasion)?.name}</dd></div>
     <div><dt>Date</dt><dd>{longDate(b.date)}</dd></div>
     <div><dt>Pickup time</dt><dd>{clock(b.time)}, {findDuration(b.duration).name.toLowerCase()}</dd></div>
@@ -26,13 +33,13 @@ const Facts = ({ b }: { b: Booking }) => (
 
 export function Confirmed() {
   const { confirmed: b } = useStore()
-  const car = b && findCar(b.carId)
-  if (!b || !car) return <Bookings />
+  if (!b) return <Bookings />
+  const car = booked(b)
   return (
     <section className="confirmed">
       <span className="tick"><Icon name="check" /></span>
       <h1>Booking confirmed</h1>
-      <p>Thank you, {b.name.split(' ')[0]}. {companyOf(car).name} has reserved your {car.name}.</p>
+      <p>Thank you, {b.name.split(' ')[0]}. {car.company} has reserved your {car.name}.</p>
       <div className="summary"><CarPicture car={car} /><Facts b={b} /></div>
       <Button href={`#booking-${b.number}`}>View and track booking</Button>
       <a className="plain" href="#home">Back to home</a>
@@ -68,8 +75,8 @@ export function Bookings() {
       <h1>My bookings</h1>
       <div className="grid two">
         {list.map((b) => {
-          const car = findCar(b.carId)
-          return car && (
+          const car = booked(b)
+          return (
             <article className="summary" key={b.number}>
               <div className="mini"><CarPicture car={car} /><div><b>{car.name}</b><span>{status(b)}</span></div></div>
               <Facts b={b} />
@@ -84,7 +91,7 @@ export function Bookings() {
 
 const minutes = (n: number) => `${n} ${n === 1 ? 'minute' : 'minutes'}`
 
-function status(b: Booking) {
+export function status(b: Booking) {
   if (b.status === 'cancelled') return 'Cancelled'
   const { stage, minutesAway } = track(b, new Date())
   return stage === 2 ? `Car on the way, ${minutes(minutesAway)} left` : stages[stage]
@@ -93,15 +100,16 @@ function status(b: Booking) {
 export function BookingPage({ number }: { number: string }) {
   const { list, setList, instead } = useBookings('Sign in to see this booking')
   if (instead !== undefined) return instead
-  const b = list.find((x) => x.number === number), car = b && findCar(b.carId)
-  if (!b || !car) return <Empty icon="bookings" title="We could not find that booking"><p>It may belong to another account.</p><Button href="#bookings">My bookings</Button></Empty>
+  const b = list.find((x) => x.number === number)
+  if (!b) return <Empty icon="bookings" title="We could not find that booking"><p>It may belong to another account.</p><Button href="#bookings">My bookings</Button></Empty>
+  const car = booked(b)
   return (
     <div className="wrap">
       <a className="back" href="#bookings"><Icon name="back" />My bookings</a>
       <div className="split">
         <div>
           <h1>{car.name}</h1>
-          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} car={car} />}
+          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} />}
         </div>
         <aside className="summary">
           <CarPicture car={car} />
@@ -117,7 +125,8 @@ const MINUTE = 60_000
 const DEMO_SECONDS = 24
 
 /** Follows the clock. The demo drives the whole trip in a few seconds. */
-function Tracking({ b, car }: { b: Booking; car: Car }) {
+function Tracking({ b }: { b: Booking }) {
+  const car = booked(b)
   const [now, setNow] = useState(() => new Date())
   const [playing, setPlaying] = useState(false)
   const times = stageTimes(b)
@@ -164,7 +173,7 @@ function Tracking({ b, car }: { b: Booking; car: Car }) {
           <p role="status"><b>{big}</b><span>{small}</span></p>
           <Button line onClick={() => setPlaying(!playing)}>{playing ? 'Stop the demo' : 'Play a demo trip'}</Button>
         </div>
-        <Suspense fallback={<div className="map" />}><LiveMap company={companyOf(car)} area={b.area} travelled={travelled} moving={stage === 2} /></Suspense>
+        <Suspense fallback={<div className="map" />}><LiveMap from={car.from} company={car.company} area={b.area} travelled={travelled} moving={stage === 2} /></Suspense>
         <p className="muted">This is a portfolio project, so the car is simulated: it follows the clock along the real roads. The pin marks the area, not your exact address.</p>
       </section>
       <ol className="stages">

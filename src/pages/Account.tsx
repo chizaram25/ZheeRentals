@@ -49,7 +49,7 @@ export function SignIn({ start = 'in', title, onDone }: { start?: 'in' | 'up'; t
 }
 
 export function Profile() {
-  const { user, signOut, favourites } = useStore()
+  const { user, signOut, favourites, company, owner } = useStore()
   const [error, setError] = useState('')
   if (user === undefined) return null
   if (!user) return <div className="narrow"><SignIn /></div>
@@ -60,6 +60,8 @@ export function Profile() {
       <nav className="links" aria-label="Account">
         <a href="#bookings"><Icon name="bookings" />My bookings<Icon name="next" /></a>
         <a href="#favourites"><Icon name="heart" />Favourites ({favourites.length})<Icon name="next" /></a>
+        <a href={company ? '#my-company' : '#join'}><Icon name="car" />{company ?? 'List your rental company'}<Icon name="next" /></a>
+        {owner && <a href="#companies-waiting"><Icon name="check" />Approve companies<Icon name="next" /></a>}
         <a href="#offers"><Icon name="tag" />Offers<Icon name="next" /></a>
         <a href="#account-settings"><Icon name="settings" />Settings<Icon name="next" /></a>
         <a href="#help"><Icon name="help" />Help<Icon name="next" /></a>
@@ -71,7 +73,7 @@ export function Profile() {
 }
 
 /** A small form that reports how its own request went. */
-function Panel({ title, action, onSend, children }: { title: string; action: string; onSend: () => Promise<string | void>; children: ReactNode }) {
+export function Panel({ title, action, onSend, children }: { title: string; action: string; onSend: () => Promise<string | void>; children: ReactNode }) {
   const [note, setNote] = useState<{ ok: boolean; text: string }>()
   const [sending, setSending] = useState(false)
   async function send(e: FormEvent) {
@@ -97,7 +99,7 @@ function Panel({ title, action, onSend, children }: { title: string; action: str
 }
 
 export function Settings() {
-  const { user, rename, changePassword, deleteAccount } = useStore()
+  const { user, rename, changePassword, deleteAccount, company } = useStore()
   const [name, setName] = useState<string>()
   const [current, setCurrent] = useState('')
   const [next, setNext] = useState('')
@@ -116,7 +118,7 @@ export function Settings() {
         <label>New password<input id="settings-new-password" type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} /></label>
       </Panel>
       <Panel title="Delete account" action="Delete my account" onSend={async () => { await deleteAccount(last); go('home') }}>
-        <p>This removes your account, favourites and bookings for good, and frees any cars you have booked.</p>
+        <p>This removes your account, favourites and bookings for good, and frees any cars you have booked.{company && ` It also removes ${company} and its cars from the site.`}</p>
         <label>Enter your password to confirm<input id="settings-delete-password" type="password" autoComplete="current-password" required value={last} onChange={(e) => setLast(e.target.value)} /></label>
       </Panel>
     </div>

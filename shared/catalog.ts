@@ -1,6 +1,7 @@
 // The catalogue, shared by the site and the server. Pictures live in src/data.ts.
 export type OccasionId = 'wedding' | 'graduation' | 'vip' | 'photoshoot'
-export type BodyType = 'Sedan' | 'Coupe' | 'SUV' | 'Van'
+export const bodyTypes = ['Sedan', 'Coupe', 'SUV', 'Van'] as const
+export type BodyType = (typeof bodyTypes)[number]
 export type DurationId = '3h' | '6h' | '12h' | 'day'
 
 export interface Car {
@@ -15,6 +16,8 @@ export interface Car {
   features: string[]
   occasions: OccasionId[]
 }
+
+export interface Offered { car: Car; company: Company }
 
 export interface Occasion {
   id: OccasionId
@@ -55,17 +58,18 @@ export const cities = [
 export const areas = cities.flatMap((c) => c.areas)
 export const cityOf = (area: string) => cities.find((c) => c.areas.includes(area)) ?? cities[0]
 
-export interface Company { id: string; name: string; city: string; about: string }
+/** `area` is where the company keeps its cars. */
+export interface Company { id: string; name: string; city: string; area: string; about: string }
 
-// Placeholders until real rental companies join.
+// Made-up samples. Real companies join through the site and live in the database (server/companies.ts).
 export const companies: Company[] = [
-  { id: 'tidewater', name: 'Tidewater Chauffeurs', city: 'Lagos', about: 'Formal cars for weddings and family days.' },
-  { id: 'palmview', name: 'Palmview Prestige Cars', city: 'Lagos', about: 'Grand tourers and large SUVs, based on the Island.' },
-  { id: 'motorcade', name: 'Mainland Motorcade', city: 'Lagos', about: 'Executive cars for work, guests and airport runs, based in Ikeja.' },
-  { id: 'zuma', name: 'Zuma Executive Cars', city: 'Abuja', about: 'Cars for official visits, dinners and weddings.' },
-  { id: 'savannah', name: 'Savannah Crest Cars', city: 'Abuja', about: 'Roomy cars for families and small convoys.' },
-  { id: 'creekside', name: 'Creekside Chauffeurs', city: 'Port Harcourt', about: 'Wedding cars, with ribbon and flowers on request.' },
-  { id: 'rivergate', name: 'Rivergate Luxury Cars', city: 'Port Harcourt', about: 'Cars that stand out in photos and at parties.' },
+  { id: 'tidewater', name: 'Tidewater Chauffeurs', city: 'Lagos', area: 'Surulere', about: 'Formal cars for weddings and family days.' },
+  { id: 'palmview', name: 'Palmview Prestige Cars', city: 'Lagos', area: 'Victoria Island', about: 'Grand tourers and large SUVs, based on the Island.' },
+  { id: 'motorcade', name: 'Mainland Motorcade', city: 'Lagos', area: 'Ikeja GRA', about: 'Executive cars for work, guests and airport runs, based in Ikeja.' },
+  { id: 'zuma', name: 'Zuma Executive Cars', city: 'Abuja', area: 'Central Area', about: 'Cars for official visits, dinners and weddings.' },
+  { id: 'savannah', name: 'Savannah Crest Cars', city: 'Abuja', area: 'Gwarinpa', about: 'Roomy cars for families and small convoys.' },
+  { id: 'creekside', name: 'Creekside Chauffeurs', city: 'Port Harcourt', area: 'New GRA', about: 'Wedding cars, with ribbon and flowers on request.' },
+  { id: 'rivergate', name: 'Rivergate Luxury Cars', city: 'Port Harcourt', area: 'Peter Odili Road', about: 'Cars that stand out in photos and at parties.' },
 ]
 
 const all: OccasionId[] = ['wedding', 'graduation', 'vip', 'photoshoot']
@@ -180,6 +184,11 @@ export const cars: Car[] = [
 
 export const findCar = (id: string | null) => cars.find((c) => c.id === id)
 export const companyOf = (car: Car) => companies.find((c) => c.id === car.company)!
+/** A sample car with the company that owns it. */
+export const findOffered = (id: string): Offered | undefined => {
+  const car = findCar(id)
+  return car && { car, company: companyOf(car) }
+}
 export const carsOf = <T extends Car>(list: T[], company: Company) => list.filter((c) => c.company === company.id)
 export const findOccasion = (id: string | null) => occasions.find((o) => o.id === id)
 export const findDuration = (id: DurationId) => durations.find((d) => d.id === id)!

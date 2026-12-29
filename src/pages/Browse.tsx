@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { cars, companyOf, occasions, type BodyType, type Car, type Company, type OccasionId } from '../data'
+import { bodyTypes, cars, companyOf, occasions, type BodyType, type Car, type Company, type OccasionId } from '../data'
 import { naira } from '../../shared/pricing.ts'
 import { dateOk, useBusy, useStore } from '../store'
 import { go } from '../router'
@@ -7,9 +7,6 @@ import { clock, shortDate } from '../../shared/dates.ts'
 import { CityTabs, CompanyList } from '../Companies'
 import { Button } from '../Button'
 import { CarCard, Empty, Heart, Icon, Rates } from '../ui'
-
-const priceFloor = Math.min(...cars.map((c) => c.dayRate))
-const priceCap = Math.max(...cars.map((c) => c.dayRate))
 
 const sorts = {
   popular: { name: 'Most popular', by: (_a: Car, _b: Car) => 0 },
@@ -22,11 +19,14 @@ export function Cars({ occasion, company }: { occasion: OccasionId | null; compa
   const { draft, update, city, setCity } = useStore()
   const busy = useBusy()
   const [body, setBody] = useState<BodyType | ''>('')
-  const [max, setMax] = useState(priceCap)
+  const [limit, setLimit] = useState<number>()
   const [sort, setSort] = useState<keyof typeof sorts>('popular')
   useEffect(() => { if (company) setCity(company.city) }, [company])
   if (company && company.city !== city.name) return null // for the moment it takes to change city
 
+  const STEP = 50_000, rates = cars.map((c) => c.dayRate)
+  const floor = Math.floor(Math.min(...rates) / STEP) * STEP || STEP, cap = Math.ceil(Math.max(...rates) / STEP) * STEP
+  const max = Math.min(limit ?? cap, cap)
   const here = cars.filter((c) => companyOf(c).city === city.name)
   const fits = (c: Car) => (!occasion || c.occasions.includes(occasion)) && (!body || c.body === body) && c.dayRate <= max
   const found = here.filter(fits), owners = new Set(found.map((c) => c.company)).size
@@ -44,7 +44,7 @@ export function Cars({ occasion, company }: { occasion: OccasionId | null; compa
         <aside className="filters">
           <label>Type
             <select id="filter-type" value={body} onChange={(e) => setBody(e.target.value as BodyType | '')}>
-              <option value="">Any type</option><option>Sedan</option><option>Coupe</option><option>SUV</option><option>Van</option>
+              <option value="">Any type</option>{bodyTypes.map((b) => <option key={b}>{b}</option>)}
             </select>
           </label>
           <label>Sort cars by
@@ -53,7 +53,7 @@ export function Cars({ occasion, company }: { occasion: OccasionId | null; compa
             </select>
           </label>
           <label className="range">Up to {naira(max)} a day
-            <input id="filter-price" type="range" min={priceFloor} max={priceCap} step={50000} value={max} onChange={(e) => setMax(Number(e.target.value))} />
+            <input id="filter-price" type="range" min={floor} max={cap} step={STEP} value={max} onChange={(e) => setLimit(Number(e.target.value))} />
           </label>
         </aside>
         <div>
@@ -64,7 +64,7 @@ export function Cars({ occasion, company }: { occasion: OccasionId | null; compa
             <button onClick={() => update({ date: '' })}>Clear date</button></p>}
           <CompanyList key={city.name} fits={fits} busy={busy} open={company?.id} sort={sort === 'popular' ? undefined : sorts[sort].by} />
           {!found.length && <div className="panel"><p>No cars in {city.name} match. Try a higher price or another type.</p>
-            <Button line onClick={() => { setBody(''); setMax(priceCap) }}>Clear filters</Button></div>}
+            <Button line onClick={() => { setBody(''); setLimit(undefined) }}>Clear filters</Button></div>}
         </div>
       </div>
     </div>
@@ -99,8 +99,8 @@ export function CarDetails({ car }: { car: Car }) {
           <h1>{car.name}</h1>
           <p className="facts"><Icon name="seats" />{car.seats} seats <Icon name="driver" />Driver included</p>
           <p className="lead">{car.blurb}</p>
-          <h2>What's included</h2>
-          <ul className="ticks">{car.features.map((f) => <li key={f}><Icon name="check" />{f}</li>)}</ul>
+          {car.features.length > 0 && <><h2>What's included</h2>
+          <ul className="ticks">{car.features.map((f) => <li key={f}><Icon name="check" />{f}</li>)}</ul></>}
           <h2>Good for</h2>
           <p>{occasions.filter((o) => car.occasions.includes(o.id)).map((o) => o.name).join(', ')}</p>
           <h2>Rental company</h2>

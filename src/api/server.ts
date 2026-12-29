@@ -29,4 +29,12 @@ export const serverApi: Api = {
   bookings: () => call('GET', '/bookings'),
   book: (input) => call('POST', '/bookings', input),
   cancel: (number) => call('POST', `/bookings/${number}/cancel`),
+  catalog: () => call('GET', '/catalog'),
+  garage: () => call('GET', '/company'),
+  saveCompany: (input) => call('PUT', '/company', input),
+  saveCar: (input, id) => (id ? call('PUT', `/company/cars/${id}`, input) : call('POST', '/company/cars', input)),
+  hideCar: (id, hidden) => call('POST', `/company/cars/${id}/hidden`, { hidden }),
+  deleteCar: (id) => call('POST', `/company/cars/${id}/delete`),
+  applicants: () => call('GET', '/owner/companies'),
+  setLive: (id, live) => call('PUT', `/owner/companies/${id}`, { status: live ? 'live' : 'paused' }),
 }

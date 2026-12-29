@@ -32,13 +32,13 @@ import ghBlack from './img/ghost-black.jpg'
 import prRear from './img/prado.jpg'
 import wrFront from './img/wraith.jpg'
 import * as catalog from '../shared/catalog.ts'
-import type { ExtraId, OccasionId } from '../shared/catalog.ts'
+import type { Company, ExtraId, OccasionId } from '../shared/catalog.ts'
+import type { ListedCar, Photo } from '../shared/company.ts'
 
-export { areas, carsOf, cities, cityOf, companies, companyOf, durations, findDuration } from '../shared/catalog.ts'
+export { areas, bodyTypes, carsOf, cities, cityOf, durations, findDuration } from '../shared/catalog.ts'
 export type { BodyType, Company, DurationId, ExtraId, OccasionId } from '../shared/catalog.ts'
 
-export interface Photo { src: string; alt: string }
-export type Car = catalog.Car & { photos: Photo[] }
+export type Car = ListedCar
 export type Occasion = catalog.Occasion & { image: string }
 
 const photos: Record<string, Photo[]> = {
@@ -92,7 +92,16 @@ const extraImages: Record<ExtraId, string> = {
   decorations: xDecor, champagne: xChampagne, carpet: xCarpet, photographer: xPhoto,
 }
 
-export const cars: Car[] = catalog.cars.map((c) => ({ ...c, photos: photos[c.id] }))
+const samples: Car[] = catalog.cars.map((c) => ({ ...c, photos: photos[c.id] }))
+
+/** Every company and car customers can see. Starts as the samples; `showJoined` puts the real companies first. */
+export let companies = catalog.companies
+export let cars = samples
+export function showJoined(joined: { companies: Company[]; cars: Car[] }) {
+  companies = [...joined.companies, ...catalog.companies]
+  cars = [...joined.cars, ...samples]
+}
+export const companyOf = (car: Car) => companies.find((c) => c.id === car.company)!
 export const occasions: Occasion[] = catalog.occasions.map((o) => ({ ...o, image: occasionImages[o.id] }))
 export const extras = catalog.extras.map((x) => ({ ...x, image: extraImages[x.id] }))
 

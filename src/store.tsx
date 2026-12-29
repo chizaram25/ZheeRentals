@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import type { CarInput, CompanyInput } from '../shared/company.ts'
 import { validPhone, type Booking, type BookingInput, type User } from '../shared/booking.ts'
 import { firstDate, lastDate } from '../shared/dates.ts'
-import { api, ApiError, type Profile } from './api/index.ts'
-import { areas, cities, cityOf, companyOf, findCar, type OccasionId } from './data'
+import { api, ApiError, nobody, type Profile } from './api/index.ts'
+import { quote } from '../shared/pricing.ts'
+import { areas, cities, cityOf, companyOf, findCar, findOccasion, showJoined, type OccasionId } from './data'
 
 /** A booking being filled in. The car and occasion may still be missing. */
 export type Draft = Omit<BookingInput, 'carId' | 'occasion'> & { carId: string | null; occasion: OccasionId | null }
@@ -56,11 +58,18 @@ function useStoreValue() {
   /** undefined while we are still finding out who is signed in. */
   const [profile, setProfile] = useState<Profile>()
   const [confirmed, setConfirmed] = useState<Booking | null>(null)
+  /** False until we know which companies have joined. The samples show meanwhile. */
+  const [ready, setReady] = useState(false)
+  const [, redraw] = useState(0)
   const user: User | null | undefined = profile?.user
   const favourites = user ? profile!.favourites : guest
 
+  /** Fetches the companies and cars again, after something about them has changed. */
+  const refresh = () => api.catalog().then((c) => { showJoined(c); redraw((n) => n + 1) }, () => { /* the samples still work */ })
+
   useEffect(() => {
-    api.me().then(setProfile, () => setProfile({ user: null, favourites: [] }))
+    refresh().finally(() => setReady(true))
+    api.me().then(setProfile, () => setProfile(nobody))
   }, [])
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify({ draft, favourites: guest })) } catch { /* private browsing: keep going in memory */ }
@@ -89,18 +98,19 @@ function useStoreValue() {
     try {
       return await work
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setProfile({ user: null, favourites: [] })
+      if (e instanceof ApiError && e.status === 401) setProfile(nobody)
       throw e
     }
   }
 
   function forget() {
-    setProfile({ user: null, favourites: [] })
+    setProfile(nobody)
     setConfirmed(null)
     setSaved({ draft: emptyDraft, favourites: [] })
   }
 
   return {
+    ready, refresh, company: profile?.company ?? null, owner: profile?.owner ?? false,
     draft, update, setCity, chooseCar, city: cityOf(draft.area), user, favourites, confirmed,
     signUp: async (input: Parameters<typeof api.signUp>[0]) => enter(await api.signUp(input)),
     signIn: async (input: Parameters<typeof api.signIn>[0]) => enter(await api.signIn(input)),
@@ -123,13 +133,33 @@ function useStoreValue() {
       guarded(api.setFavourite(id, on)).catch(() => show(!on))
     },
     confirm: async () => {
-      setConfirmed(await guarded(api.book(draft as BookingInput)))
+      const input = draft as BookingInput
+      const seen = quote(findCar(input.carId)!, findOccasion(input.occasion)!, input.duration, input.extras).total
+      try {
+        setConfirmed(await guarded(api.book({ ...input, seen })))
+      } catch (e) {
+        await refresh() // the car or its price may have changed
+        throw e
+      }
       // Keep contact details for the next booking, clear the rest.
       const { name, phone, area, address } = draft
       setSaved((s) => ({ ...s, draft: { ...emptyDraft, name, phone, area, address } }))
     },
     loadBookings: () => guarded(api.bookings()),
     cancel: (number: string) => guarded(api.cancel(number)),
+    // For rental companies. Each change also updates what customers see.
+    loadGarage: () => guarded(api.garage()),
+    saveCompany: async (input: CompanyInput) => {
+      const garage = await guarded(api.saveCompany(input))
+      setProfile((p) => p && { ...p, company: garage.company!.name })
+      await refresh()
+      return garage
+    },
+    saveCar: async (input: CarInput, id?: string) => { await guarded(api.saveCar(input, id)); await refresh() },
+    hideCar: async (id: string, hidden: boolean) => { await guarded(api.hideCar(id, hidden)); await refresh() },
+    deleteCar: async (id: string) => { await guarded(api.deleteCar(id)); await refresh() },
+    loadApplicants: () => guarded(api.applicants()),
+    setLive: async (id: string, live: boolean) => { await guarded(api.setLive(id, live)); await refresh() },
   }
 }
 

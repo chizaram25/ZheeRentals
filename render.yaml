@@ -15,3 +15,6 @@ services:
         value: production
       - key: DATABASE_URL
         sync: false
+      # Your own account's email, to approve rental companies. Create the account first.
+      - key: OWNER_EMAIL
+        sync: false

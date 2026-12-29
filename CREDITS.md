@@ -50,4 +50,4 @@ The look of the buttons is based on [OneKit UI](https://onekitui.com)'s glass bu
 
 ## Map
 
-Street map tiles come from OpenStreetMap (https://www.openstreetmap.org/copyright). The driving routes in `src/map/routes.json` were worked out once with the OSRM demo server, from OpenStreetMap data.
+Street map tiles come from OpenStreetMap (https://www.openstreetmap.org/copyright). The driving routes in `src/map/areas/` were worked out once with the OSRM demo server, from OpenStreetMap data.

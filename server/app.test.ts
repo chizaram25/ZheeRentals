@@ -5,7 +5,7 @@ import { openDb, type Db } from './db.ts'
 
 let db: Db
 let app: ReturnType<typeof createApp>
-beforeAll(async () => { db = await openDb(); app = createApp(db, { secure: false }) })
+beforeAll(async () => { db = await openDb(); app = createApp(db, { secure: false, ownerEmail: 'Owner@example.com' }) })
 afterAll(() => db.close())
 
 /** One visitor's browser: keeps its own cookie. */
@@ -144,4 +144,97 @@ it('saves favourites to the account', async () => {
   await call('PUT', '/favourites/a8', { on: true })
   await call('PUT', '/favourites/a8', { on: false })
   expect((await call('GET', '/me')).data.favourites).toEqual(['ghost'])
+})
+
+describe('rental companies', () => {
+  const JPEG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ=='
+  const details = { name: 'Test Prestige Cars', city: 'Abuja', area: 'Jabi', phone: '0803 000 0000', about: 'Cars for every occasion.' }
+  const prado = (over = {}) => ({ name: 'Toyota Prado', body: 'SUV', seats: 7, dayRate: 300000, blurb: 'Silver, with three rows of seats.', features: [], occasions: ['vip', 'wedding'], photos: [JPEG], ...over })
+  const owner = browser()
+  beforeAll(async () => { await owner('POST', '/signup', { name: 'Site Owner', email: 'owner@example.com', password: 'long enough' }) })
+
+  /** A company with one car, approved unless `status` says otherwise. */
+  async function joined(status: 'live' | 'waiting' = 'live', over = {}) {
+    const m = await member()
+    const { company } = (await m.call('PUT', '/company', { ...details, ...over })).data
+    expect((await m.call('POST', '/company/cars', prado())).status).toBe(201)
+    if (status === 'live') await owner('PUT', `/owner/companies/${company.id}`, { status })
+    const car = (await m.call('GET', '/company')).data.cars[0]
+    return { ...m, company, car }
+  }
+  const shown = async (id: string) => (await browser()('GET', '/catalog')).data.cars.some((c: any) => c.id === id)
+  const hire = (carId: string, n: number, over = {}) => booking({ carId, occasion: 'vip', date: day(n), area: 'Garki', extras: [], ...over })
+
+  it('are hidden and cannot be booked until the owner approves them', async () => {
+    const { car, company, call } = await joined('waiting'), customer = await member()
+    expect(await shown(car.id)).toBe(false)
+    expect((await customer.call('POST', '/bookings', hire(car.id, 100))).status).toBe(400)
+    for (const someone of [call, customer.call, browser()]) {
+      expect([401, 403]).toContain((await someone('PUT', `/owner/companies/${company.id}`, { status: 'live' })).status)
+      expect([401, 403]).toContain((await someone('GET', '/owner/companies')).status)
+    }
+    expect((await owner('PUT', `/owner/companies/${company.id}`, { status: 'live' })).status).toBe(200)
+    expect(await shown(car.id)).toBe(true)
+    expect((await customer.call('POST', '/bookings', hire(car.id, 100))).status).toBe(201)
+    await owner('PUT', `/owner/companies/${company.id}`, { status: 'paused' })
+    expect(await shown(car.id)).toBe(false)
+  })
+  it('see the bookings for their own cars, and customers see their phone number', async () => {
+    const a = await joined(), b = await joined(), customer = await member()
+    const { data } = await customer.call('POST', '/bookings', hire(a.car.id, 101))
+    expect([data.carName, data.companyName, data.total]).toEqual(['Toyota Prado', details.name, 300000 * .7 + 50000 + 20000])
+    expect((await a.call('GET', '/company')).data.bookings).toMatchObject([{ number: data.number, phone: '0803 123 4567', address: '12 Sample Street' }])
+    expect((await b.call('GET', '/company')).data.bookings).toEqual([])
+    expect((await customer.call('GET', '/bookings')).data[0].companyPhone).toBe(details.phone)
+    expect(JSON.stringify((await browser()('GET', '/catalog')).data)).not.toContain(details.phone)
+  })
+  it('only take bookings in their own city, one at a time', async () => {
+    const { car } = await joined(), one = await member(), two = await member()
+    expect((await one.call('POST', '/bookings', hire(car.id, 102, { area: 'Ikoyi' }))).data.message).toMatch(/only be booked in Abuja/)
+    expect((await one.call('POST', '/bookings', hire(car.id, 102))).status).toBe(201)
+    expect((await two.call('POST', '/bookings', hire(car.id, 102))).status).toBe(409)
+  })
+  it('cannot touch the cars of another company', async () => {
+    const a = await joined(), b = await joined()
+    expect((await b.call('PUT', `/company/cars/${a.car.id}`, prado({ dayRate: 20000 }))).status).toBe(404)
+    expect((await b.call('POST', `/company/cars/${a.car.id}/hidden`, { hidden: true })).status).toBe(404)
+    expect((await b.call('POST', `/company/cars/${a.car.id}/delete`)).status).toBe(404)
+    expect((await b.call('PUT', `/company/cars/${b.car.id}`, prado({ photos: [a.car.photos[0].src] }))).status).toBe(500) // not their photo
+    expect((await b.call('GET', '/company')).data.cars[0].photos).toEqual(b.car.photos) // and nothing was lost
+    expect((await a.call('GET', '/company')).data.cars[0]).toEqual(a.car)
+  })
+  it('change a car, its price and its photos', async () => {
+    const { call, car } = await joined(), customer = await member(), old = car.photos[0].src
+    expect((await call('PUT', `/company/cars/${car.id}`, prado({ dayRate: 400000, photos: [JPEG, old] }))).status).toBe(200)
+    const [next] = (await call('GET', '/company')).data.cars
+    expect([next.dayRate, next.photos.length, next.photos[1].src]).toEqual([400000, 2, old])
+    const late = await customer.call('POST', '/bookings', { ...hire(car.id, 103), seen: 300000 * .7 + 70000 })
+    expect([late.status, late.data.message]).toEqual([409, expect.stringContaining('350,000')])
+    const photo = await app.request(old)
+    expect([photo.headers.get('content-type'), photo.headers.get('x-content-type-options')]).toEqual(['image/jpeg', 'nosniff'])
+    expect(photo.headers.get('cache-control')).toContain('immutable')
+    expect(Buffer.from(await photo.arrayBuffer()).toString('base64')).toBe(JPEG.split(',')[1])
+    await call('PUT', `/company/cars/${car.id}`, prado({ photos: [next.photos[0].src] }))
+    expect((await app.request(old)).status).toBe(404)
+  })
+  it('can hide a car, but not delete it or the account while a hire is due', async () => {
+    const { call, car } = await joined(), customer = await member()
+    const { number } = (await customer.call('POST', '/bookings', hire(car.id, 104))).data
+    await call('POST', `/company/cars/${car.id}/hidden`, { hidden: true })
+    expect(await shown(car.id)).toBe(false)
+    expect((await customer.call('POST', '/bookings', hire(car.id, 110))).status).toBe(400)
+    expect((await call('POST', `/company/cars/${car.id}/delete`)).status).toBe(409)
+    expect((await call('POST', '/me/delete', { password: 'long enough' })).status).toBe(409)
+    await customer.call('POST', `/bookings/${number}/cancel`)
+    expect((await call('POST', `/company/cars/${car.id}/delete`)).status).toBe(200)
+    expect((await customer.call('GET', '/bookings')).data[0]).toMatchObject({ carName: 'Toyota Prado', companyName: details.name })
+    expect((await call('POST', '/me/delete', { password: 'long enough' })).status).toBe(200)
+  })
+  it('stay in the city they joined in, and list five cars until approved', async () => {
+    const { call, company } = await joined('waiting')
+    const { data } = await call('PUT', '/company', { ...details, name: 'New Name', city: 'Lagos' })
+    expect(data.company).toMatchObject({ id: company.id, name: 'New Name', city: 'Abuja', status: 'waiting' })
+    const more = await Promise.all(Array.from({ length: 6 }, () => call('POST', '/company/cars', prado())))
+    expect(more.filter((r) => r.status === 201).length).toBe(4)
+  })
 })
