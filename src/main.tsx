@@ -23,8 +23,16 @@ const menu: { route: string; name: string; icon: IconName }[] = [
   { route: 'profile', name: 'Profile', icon: 'profile' },
 ]
 
+/** What the menu becomes inside a rental company's dashboard. */
+const companyMenu: typeof menu = [
+  { route: 'my-company', name: 'Dashboard', icon: 'home' },
+  { route: 'my-company-cars', name: 'Cars', icon: 'car' },
+  { route: 'my-company-bookings', name: 'Bookings', icon: 'bookings' },
+  { route: 'my-company-details', name: 'Details', icon: 'settings' },
+]
+
 /** The menu item to light up for a page. */
-const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|my-company|companies-waiting)/.test(route) ? 'profile' : route)
+const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|companies-waiting)/.test(route) ? 'profile' : /^my-company-(new-car|car-)/.test(route) ? 'my-company-cars' : route)
 
 function Page({ route }: { route: string }) {
   const { ready } = useStore()
@@ -45,7 +53,8 @@ function Page({ route }: { route: string }) {
     case 'favourites': return <Favourites />
     case 'profile': return <Profile />
     case 'account-settings': return <Settings />
-    case 'join': return <Join />
+    case 'join': return <Join key="up" start="up" />
+    case 'join-sign-in': return <Join key="in" start="in" />
     case 'companies-waiting': return <Approve />
     case 'offers': return <Offers />
     case 'help': return <Help />
@@ -54,9 +63,10 @@ function Page({ route }: { route: string }) {
 }
 
 function App() {
-  const { company } = useStore()
-  const own = company ? ['my-company', 'Your company'] : ['join', 'List your cars']
   const route = useRoute()
+  const { company, user } = useStore()
+  const inside = route.startsWith('my-company') && (!!company || user === undefined)
+  const own = company ? ['my-company', 'Company dashboard'] : ['join-sign-in', 'Company login']
   const main = useRef<HTMLElement>(null)
   useEffect(() => revealOnScroll(main.current!), [])
   return (
@@ -64,11 +74,12 @@ function App() {
       <header className="glass">
         <a href="#home" aria-label="ZheeRentals home"><Logo /></a>
         <nav className="browse" aria-label="Browse">
-          {[['cars', 'Rental companies'], ['offers', 'Offers'], ['help', 'Help'], own].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={(route.startsWith('my-company') ? 'my-company' : route.split('-')[0].replace('company', 'cars')) === to ? 'page' : undefined}>{name}</a>)}
+          {!inside && [['cars', 'Rental companies'], ['offers', 'Offers'], ['help', 'Help']].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={route.split('-')[0].replace('company', 'cars') === to ? 'page' : undefined}>{name}</a>)}
+          {inside ? <a className="for-companies" href="#home">Customer site</a> : <a className="for-companies" href={`#${own[0]}`} aria-current={route.startsWith('join') ? 'page' : undefined}>{own[1]}</a>}
         </nav>
       </header>
       <nav className="main-menu glass" aria-label="Main">
-        {menu.map((m) => <a key={m.route} href={`#${m.route}`} aria-current={current(route) === m.route ? 'page' : undefined}><Icon name={m.icon} />{m.name}</a>)}
+        {(inside ? companyMenu : menu).map((m) => <a key={m.route} href={`#${m.route}`} aria-current={current(route) === m.route ? 'page' : undefined}><Icon name={m.icon} />{m.name}</a>)}
       </nav>
       <main ref={main}><Page route={route} /></main>
       <footer>

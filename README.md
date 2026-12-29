@@ -42,7 +42,7 @@ To approve rental companies, first create an account on the site with your email
 
 - `shared/`: catalogue, price rule and booking checks, used by both the site and the server
 - `server/`: accounts, favourites, availability, bookings and rental companies
-- `src/`: the site
+- `src/`: the site. Companies sign in at `#join-sign-in`, and their dashboard is `#my-company`
 
 **No double bookings.** Each booking stores the time it keeps the car off the road, including two hours to get it ready again. A Postgres exclusion constraint refuses two overlapping bookings of one car, even if two people confirm at the same moment.
 

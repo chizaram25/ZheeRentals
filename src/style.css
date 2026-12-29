@@ -333,14 +333,22 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
 .panel label { width: 100%; }
 .fine { color: #1c6b3a; font-weight: 500; }
 
+/* Always at the top, so companies can find their way in */
+header nav .for-companies { align-self: center; height: 44px; margin-left: 10px; padding: 0 16px; border: 1px solid var(--red); border-radius: 14px; color: var(--red); font-weight: 600; white-space: nowrap; }
+header nav .for-companies:hover, header nav .for-companies[aria-current] { background: var(--red); box-shadow: none; color: #fff; }
+
 /* Rental companies: joining, their cars and bookings */
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.stats div { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.stats dt { color: var(--muted); font-size: var(--sm); }
+.stats dd { font: 700 var(--lg)/1.2 var(--display); letter-spacing: -.018em; font-variant-numeric: lining-nums tabular-nums; }
 .invite { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px 40px; padding-block: 48px !important; }
 .invite > div { display: grid; gap: 10px; }
 .invite p { max-width: 56ch; }
 .join { grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: 32px 64px; align-items: start; }
-.join > div:first-child { display: grid; gap: 20px; }
+.join > div:last-child { display: grid; gap: 20px; }
 .join .panel, .company-form, .join .sign-in { justify-items: stretch; }
-.join .sign-in h1 { font-size: var(--lg); }
+.join .sign-in h1, .join .panel h2 { font-size: var(--xl); }
 .company-form { display: grid; gap: 18px; width: 100%; }
 .joining { list-style: none; counter-reset: step; }
 .joining li { counter-increment: step; position: relative; display: grid; gap: 2px; padding: 16px 0 16px 48px; border-top: 1px solid var(--line); }
@@ -425,7 +433,14 @@ fieldset > small { color: var(--muted); font-size: var(--xs); }
   .buy .price b { font-size: var(--md); }
   .buy .button { padding: 0 20px; }
   header { height: 58px; padding: 0 var(--gutter); }
-  header .browse { display: none; }
+  header .browse a:not(.for-companies) { display: none; }
+  header { gap: 12px; }
+  header > a { flex: 0 1 auto; }
+  header > nav { flex: none; }
+  header nav .for-companies { margin: 0; padding: 0 12px; }
+  .stats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .stats div { padding: 14px; }
+  .stats dd { font-size: var(--md); }
   .main-menu { width: calc(100% - 24px); bottom: max(12px, env(safe-area-inset-bottom)); }
   .main-menu a { flex: 1; flex-direction: column; gap: 3px; height: 54px; padding: 0 4px; justify-content: center; font-size: var(--xs); }
   .hero { min-height: 0; padding: 0; background: linear-gradient(#1f1715 calc(100% - 70px), var(--bg) 0); }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import type { Booking } from '../../shared/booking.ts'
 import { MAX_FEATURES, MAX_PHOTOS, splitBookings, type Applicant, type CarInput, type CompanyInput, type Garage, type OwnCar } from '../../shared/company.ts'
-import { clock, lagosToday, longDate } from '../../shared/dates.ts'
+import { clock, lagosToday, longDate, shortDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { isPreview } from '../api/index.ts'
 import { bodyTypes, cities, extras, findDuration, findOccasion, occasions, type BodyType, type OccasionId } from '../data'
@@ -14,7 +14,7 @@ import { problem, SignIn } from './Account'
 import { status } from './Bookings'
 
 const joining = [
-  ['Create an account', 'Then add your company, your city and a phone number.'],
+  ['Register', 'Create a login, then add your company, city and phone number.'],
   ['Add your cars', 'Photos, a day rate and the occasions each car is for.'],
   ['We check your company', 'Customers can see your cars once it is approved.'],
   ['Get bookings', 'See who booked, when, and where to pick them up.'],
@@ -57,27 +57,32 @@ function CompanyForm({ old, action, onDone }: { old?: CompanyInput; action: stri
   )
 }
 
-export function Join() {
-  const { user, company } = useStore()
+/** Where rental companies sign in or register. */
+export function Join({ start }: { start: 'in' | 'up' }) {
+  const { user, company, signOut } = useStore()
   useEffect(() => { if (company) go('my-company') }, [company])
+  useEffect(() => { scrollTo(0, 0) }, [user?.email]) // the next form starts at the top
   if (user === undefined || company) return null
   return (
     <div className="wrap join">
-      <div>
-        <h1>List your cars on ZheeRentals</h1>
-        <p className="lead">For car rental companies in Lagos, Abuja and Port Harcourt. You set the prices, and customers book your cars with a driver.</p>
-        <ol className="joining">{joining.map(([what, how]) => <li key={what}><b>{what}</b><span>{how}</span></li>)}</ol>
-      </div>
       <div className="panel">
-        {user
-          ? <><h2>Your company</h2><CompanyForm action="Add my company" onDone={() => go('my-company')} /></>
-          : <SignIn start="up" title="First, your account" />}
+        {user ? (
+          <>
+            <h2>Add your company</h2>
+            <p className="muted">You are signed in as {user.email}. This becomes the login for your company's dashboard.</p>
+            <CompanyForm action="Open my dashboard" onDone={() => go('my-company')} />
+            <div className="manage"><button onClick={() => { signOut() }}>Use a different account</button></div>
+          </>
+        ) : <SignIn start={start} title="Company login" register="Register company" />}
+      </div>
+      <div>
+        <h1>For car rental companies</h1>
+        <p className="lead">Sign in to your dashboard to add cars, change prices and see who has booked. New here? Register your company first.</p>
+        <ol className="joining">{joining.map(([what, how]) => <li key={what}><b>{what}</b><span>{how}</span></li>)}</ol>
       </div>
     </div>
   )
 }
-
-const tabs = [['my-company', 'Cars'], ['my-company-bookings', 'Bookings'], ['my-company-details', 'Details']]
 
 export function MyCompany({ route }: { route: string }) {
   const { user, loadGarage } = useStore()
@@ -88,37 +93,62 @@ export function MyCompany({ route }: { route: string }) {
   useEffect(() => { if (email) load() }, [email, route])
 
   if (user === undefined) return null
-  if (!user) return <div className="narrow"><SignIn title="Sign in to your company" /></div>
+  if (!user) return <Join start="in" />
   if (error) return <Empty icon="car" title="We could not load your company"><p>{error}</p></Empty>
   if (!garage) return <p className="wrap muted">Loading your company…</p>
   const { company, cars, bookings } = garage
-  if (!company) return <Empty icon="car" title="Add your company first"><p>It takes a few minutes.</p><Button href="#join">List your cars</Button></Empty>
+  if (!company) return <Empty icon="car" title="Add your company first"><p>It takes a few minutes.</p><Button href="#join">Add my company</Button></Empty>
 
   if (route === 'my-company-new-car') return <CarForm key="new" />
   if (route.startsWith('my-company-car-')) {
     const car = cars.find((c) => `my-company-car-${c.id}` === route)
-    return car ? <CarForm key={car.id} old={car} /> : <Empty icon="car" title="We could not find that car"><Button href="#my-company">Your cars</Button></Empty>
+    return car ? <CarForm key={car.id} old={car} /> : <Empty icon="car" title="We could not find that car"><Button href="#my-company-cars">Your cars</Button></Empty>
   }
-  const coming = splitBookings(bookings, lagosToday()).coming.length
+  const title = { 'my-company-cars': 'Your cars', 'my-company-bookings': 'Bookings', 'my-company-details': 'Company details' }[route]
   return (
     <div className="wrap">
-      <div className="head"><div><h1>{company.name}</h1><p className="muted">{company.area}, {company.city}</p></div>
+      <div className="head"><div>{title && <p className="muted">{company.name}</p>}<h1>{title ?? company.name}</h1>{!title && <p className="muted">Company dashboard, {company.area}, {company.city}</p>}</div>
         {company.status === 'live' && cars.some((c) => !c.hidden) && <a href={`#company-${company.id}`}>See it as a customer</a>}</div>
       {company.status === 'waiting' && <p className="notice"><b>Waiting for approval.</b> Customers can't see your company yet. You can add your cars now, so everything is ready.</p>}
       {company.status === 'paused' && <p className="notice"><b>Not showing.</b> Your company has been taken off the site for now. Bookings already made still stand.</p>}
-      <nav className="chips" aria-label="Your company">
-        {tabs.map(([to, name]) => <a key={to} href={`#${to}`} aria-current={to === route || undefined}>{name}{to === 'my-company-bookings' && coming > 0 && ` (${coming})`}</a>)}
-      </nav>
       {route === 'my-company-bookings' ? <Hires list={bookings} />
         : route === 'my-company-details' ? <Details company={company} onSaved={setGarage} />
-        : <Fleet cars={cars} reload={load} />}
+        : route === 'my-company-cars' ? <Fleet cars={cars} reload={load} />
+        : <Overview cars={cars} bookings={bookings} />}
     </div>
   )
 }
 
+const FirstCar = () => (
+  <div className="panel start"><Icon name="car" /><h2>Add your first car</h2><p>You need a photo, a day rate and a short description.</p><Button href="#my-company-new-car">Add a car</Button></div>
+)
+
+/** The first thing a company sees: how it is doing, and what is next. */
+function Overview({ cars, bookings }: { cars: OwnCar[]; bookings: Booking[] }) {
+  const { coming } = splitBookings(bookings, lagosToday()), next = coming[0]
+  const showing = cars.filter((c) => !c.hidden).length
+  if (!cars.length) return <FirstCar />
+  return (
+    <>
+      <dl className="stats">
+        <div><dt>Bookings coming up</dt><dd>{coming.length}</dd></div>
+        <div><dt>Worth in total</dt><dd>{naira(coming.reduce((sum, b) => sum + b.total, 0))}</dd></div>
+        <div><dt>Next pickup</dt><dd>{next ? `${shortDate(next.date)}, ${clock(next.time)}` : 'None yet'}</dd></div>
+        <div><dt>{showing === cars.length ? 'Cars' : `Cars not hidden, of ${cars.length}`}</dt><dd>{showing}</dd></div>
+      </dl>
+      <div className="actions"><Button href="#my-company-new-car"><Icon name="plus" />Add a car</Button><Button line href="#my-company-cars">Edit or delete cars</Button></div>
+      <div className="head"><h2>Next bookings</h2>{bookings.length > 0 && <a href="#my-company-bookings">All bookings</a>}</div>
+      {coming.length ? <div className="grid two">{coming.slice(0, 2).map((b) => <Hire key={b.number} b={b} />)}</div>
+        : <div className="panel"><p>When a customer books one of your cars, it shows here with their phone number and pickup address.</p></div>}
+    </>
+  )
+}
+
 function Details({ company, onSaved }: { company: CompanyInput; onSaved: (g: Garage) => void }) {
+  const { signOut, user } = useStore()
   const [saved, setSaved] = useState(false)
-  return <div className="panel slim"><CompanyForm old={company} action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}</div>
+  return <div className="panel slim"><CompanyForm old={company} action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}
+    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#account-settings">Change password</a><button onClick={() => { signOut().then(() => go('join-sign-in')) }}>Sign out</button></div></div>
 }
 
 function Fleet({ cars, reload }: { cars: OwnCar[]; reload: () => void }) {
@@ -129,9 +159,7 @@ function Fleet({ cars, reload }: { cars: OwnCar[]; reload: () => void }) {
     setError(undefined)
     work.then(() => { setAsking(''); reload() }, (e) => { setAsking(''); setError({ id, text: problem(e) }) })
   }
-  if (!cars.length) return (
-    <div className="panel start"><Icon name="car" /><h2>Add your first car</h2><p>You need a photo, a day rate and a short description.</p><Button href="#my-company-new-car">Add a car</Button></div>
-  )
+  if (!cars.length) return <FirstCar />
   return (
     <>
       <div className="head"><p className="muted">{cars.length} {cars.length === 1 ? 'car' : 'cars'}</p><Button href="#my-company-new-car"><Icon name="plus" />Add a car</Button></div>
@@ -232,11 +260,11 @@ function CarForm({ old }: { old?: OwnCar }) {
   const { send, sending, setError, note } = useSending(async () => {
     const { name, body, blurb, occasions, photos } = form
     await saveCar({ name, body, blurb, occasions, photos, seats: Number(form.seats), dayRate: rate, features: form.features.split('\n') } as CarInput, old?.id)
-    go('my-company')
+    go('my-company-cars')
   })
   return (
     <div className="wrap">
-      <a className="back" href="#my-company"><Icon name="back" />Your cars</a>
+      <a className="back" href="#my-company-cars"><Icon name="back" />Your cars</a>
       <h1>{old ? `Edit ${old.name}` : 'Add a car'}</h1>
       <div className="split">
         <form onSubmit={send} onChange={() => setError('')} noValidate>

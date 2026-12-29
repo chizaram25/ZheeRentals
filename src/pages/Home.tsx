@@ -164,7 +164,7 @@ export function Home() {
       <section className="band">
         <div className="wrap invite">
           <div><h2>Do you run a car rental company?</h2><p>List your cars in Lagos, Abuja or Port Harcourt, set your own prices, and see every booking in one place.</p></div>
-          <Button href={company ? '#my-company' : '#join'}>{company ? 'Go to your company' : 'List your cars'}</Button>
+          <Button href={company ? '#my-company' : '#join'}>{company ? 'Go to your dashboard' : 'Register your company'}</Button>
         </div>
       </section>
     </>

@@ -8,7 +8,7 @@ import { go } from '../router'
 export const problem = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
 
 /** Sign-in and sign-up in one form. `onDone` runs once the visitor is signed in. */
-export function SignIn({ start = 'in', title, onDone }: { start?: 'in' | 'up'; title?: string; onDone?: () => void }) {
+export function SignIn({ start = 'in', title, register = 'Create account', onDone }: { start?: 'in' | 'up'; title?: string; register?: string; onDone?: () => void }) {
   const { signIn, signUp, draft } = useStore()
   const [mode, setMode] = useState(start)
   const [form, setForm] = useState({ name: draft.name, email: '', password: '' })
@@ -35,9 +35,9 @@ export function SignIn({ start = 'in', title, onDone }: { start?: 'in' | 'up'; t
       <h1>{title ?? (up ? 'Create your account' : 'Welcome back')}</h1>
       <div className="switch" role="group" aria-label="Sign in or create an account">
         <button type="button" aria-pressed={!up} onClick={() => { setMode('in'); setError('') }}>Sign in</button>
-        <button type="button" aria-pressed={up} onClick={() => { setMode('up'); setError('') }}>Create account</button>
+        <button type="button" aria-pressed={up} onClick={() => { setMode('up'); setError('') }}>{register}</button>
       </div>
-      {up && <label>Full name<input id="account-name" autoComplete="name" required value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>}
+      {up && <label>Your full name<input id="account-name" autoComplete="name" required value={form.name} onChange={(e) => set({ name: e.target.value })} /></label>}
       <label>Email<input id="account-email" type="email" autoComplete="email" required value={form.email} onChange={(e) => set({ email: e.target.value })} /></label>
       <label>Password<input id="account-password" type="password" autoComplete={up ? 'new-password' : 'current-password'} required minLength={up ? 8 : undefined}
         value={form.password} onChange={(e) => set({ password: e.target.value })} />{up && <small>At least 8 characters</small>}</label>
@@ -60,7 +60,7 @@ export function Profile() {
       <nav className="links" aria-label="Account">
         <a href="#bookings"><Icon name="bookings" />My bookings<Icon name="next" /></a>
         <a href="#favourites"><Icon name="heart" />Favourites ({favourites.length})<Icon name="next" /></a>
-        <a href={company ? '#my-company' : '#join'}><Icon name="car" />{company ?? 'List your rental company'}<Icon name="next" /></a>
+        <a href={company ? '#my-company' : '#join'}><Icon name="car" />{company ? `${company} dashboard` : 'Register your rental company'}<Icon name="next" /></a>
         {owner && <a href="#companies-waiting"><Icon name="check" />Approve companies<Icon name="next" /></a>}
         <a href="#offers"><Icon name="tag" />Offers<Icon name="next" /></a>
         <a href="#account-settings"><Icon name="settings" />Settings<Icon name="next" /></a>
