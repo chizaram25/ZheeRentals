@@ -107,16 +107,15 @@ describe('bookings', () => {
     expect(await busy('12:00')).toEqual(['a8'])
     expect(await busy('18:00')).toEqual([])
   })
-  it('gives each city its own cars', async () => {
-    const { call } = await member(), at = (area: string) => call('POST', '/bookings', booking({ date: day(45), area }))
+  it('only books a car in the city its company is in', async () => {
+    const { call } = await member(), at = (area: string, over = {}) => call('POST', '/bookings', booking({ carId: 'ghost', date: day(45), area, ...over }))
     expect((await at('Ikoyi')).status).toBe(201)
-    expect((await at('Maitama')).status).toBe(201)
-    expect((await at('Old GRA')).status).toBe(201)
-    expect((await at('Garki')).status).toBe(409)
-    await call('POST', '/bookings', booking({ carId: 'a8', occasion: 'vip', date: day(45), area: 'Woji' }))
-    const busy = async (area: string) => (await call('GET', `/busy?${new URLSearchParams({ date: day(45), time: '10:00', duration: '3h', area })}`)).data.sort()
-    expect(await busy('Yaba')).toEqual(['s-class'])
-    expect(await busy('D-Line')).toEqual(['a8', 's-class'])
+    for (const area of ['Maitama', 'Old GRA']) {
+      expect((await at(area)).data.message).toMatch(/only be booked in Lagos/) // taken in Lagos
+      expect((await at(area, { date: day(60) })).status).toBe(400) // and when it is free
+    }
+    expect((await at('Yaba')).status).toBe(409)
+    expect((await at('Maitama', { carId: 'ghost-abuja' })).status).toBe(201) // an Abuja company's own Ghost
   })
   it('refuses bad requests', async () => {
     const { call } = await member()

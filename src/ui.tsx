@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { Car } from './data'
+import { companyOf, type Car } from './data'
 import { durations } from '../shared/catalog.ts'
 import { naira } from '../shared/pricing.ts'
 import { Button } from './Button'
@@ -62,7 +62,8 @@ export const Rates = ({ car }: { car: Car }) => (
   </dl>
 )
 
-export const CarCard = ({ car, booked }: { car: Car; booked?: boolean }) => (
+/** `owner` names the rental company, for places where cars from different ones sit together. */
+export const CarCard = ({ car, booked, owner }: { car: Car; booked?: boolean; owner?: boolean }) => (
   <article className={booked ? 'card car booked' : 'card car'}>
     <a href={`#car-${car.id}`} tabIndex={-1} aria-hidden="true"><CarPicture car={car} /></a>
     {booked && <span className="badge">Booked at this time</span>}
@@ -70,7 +71,7 @@ export const CarCard = ({ car, booked }: { car: Car; booked?: boolean }) => (
     <div className="body">
       <h3><a href={`#car-${car.id}`}>{car.name}</a></h3>
       <p className="facts"><Icon name="seats" />{car.seats} seats <Icon name="driver" />With driver</p>
-      <p className="blurb">{car.blurb}</p>
+      {owner ? <p className="owner"><a href={`#company-${car.company}`}>{companyOf(car).name}</a>, {companyOf(car).city}</p> : <p className="blurb">{car.blurb}</p>}
       <div className="foot">
         <p className="price"><b>{naira(car.dayRate)}</b> a day<small>{naira(car.dayRate / 2)} for 3 hours</small></p>
         <Button line href={`#car-${car.id}`}>View car</Button>

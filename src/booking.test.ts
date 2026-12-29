@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areas, cities, findCar, findOccasion } from '../shared/catalog.ts'
+import { areas, cars, carsOf, cities, companies, findCar, findOccasion } from '../shared/catalog.ts'
 import { quote } from '../shared/pricing.ts'
 import { addDays, clock, firstDate, lagosToday, pickupTimes, toKey } from '../shared/dates.ts'
 import { canCancel, clashes, type Booking } from '../shared/booking.ts'
@@ -65,11 +65,17 @@ describe('track', () => {
 
 describe('cities', () => {
   it('never share an area name', () => expect(new Set(areas).size).toBe(areas.length))
-  it('have a road on the map to every area, from one garage each', () => {
-    for (const c of cities) {
-      const roads = c.areas.map((a) => (routes as Record<string, number[][]>)[a])
-      expect(roads.every((r) => r?.length > 5), c.name).toBe(true)
-      expect(new Set(roads.map((r) => String(r[0]))).size, c.name).toBe(1)
+  it('have rental companies, each with cars and a road on the map to every area', () => {
+    for (const city of cities) expect(companies.some((c) => c.city === city.name), city.name).toBe(true)
+    for (const c of companies) {
+      expect(carsOf(cars, c).length, c.name).toBeGreaterThan(0)
+      const roads = (routes as Record<string, Record<string, number[][]>>)[c.id]
+      expect(Object.keys(roads).sort()).toEqual([...cities.find((x) => x.name === c.city)!.areas].sort())
+      expect(new Set(Object.values(roads).map((r) => String(r[0]))).size, c.name).toBe(1)
     }
+  })
+  it('own each car once', () => {
+    expect(new Set(cars.map((c) => c.id)).size).toBe(cars.length)
+    expect(cars.every((c) => companies.some((x) => x.id === c.company))).toBe(true)
   })
 })

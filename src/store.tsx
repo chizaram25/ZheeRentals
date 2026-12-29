@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { validPhone, type Booking, type BookingInput, type User } from '../shared/booking.ts'
 import { firstDate, lastDate } from '../shared/dates.ts'
 import { api, ApiError, type Profile } from './api/index.ts'
-import { areas, cities, cityOf, findCar, type OccasionId } from './data'
+import { areas, cities, cityOf, companyOf, findCar, type OccasionId } from './data'
 
 /** A booking being filled in. The car and occasion may still be missing. */
 export type Draft = Omit<BookingInput, 'carId' | 'occasion'> & { carId: string | null; occasion: OccasionId | null }
@@ -43,6 +43,8 @@ function load(): Saved {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
     const draft: Draft = { ...emptyDraft, ...saved?.draft }
     if (!areas.includes(draft.area)) draft.area = areas[0]
+    const car = findCar(draft.carId)
+    if (car && companyOf(car).city !== cityOf(draft.area).name) draft.carId = null
     return { draft, favourites: saved?.favourites ?? [] }
   } catch {
     return { draft: emptyDraft, favourites: [] }
@@ -66,10 +68,12 @@ function useStoreValue() {
 
   const update = (patch: Partial<Draft>) => setSaved((s) => ({ ...s, draft: { ...s.draft, ...patch } }))
 
-  /** Another city means another address, so the old one goes. */
-  const setCity = (name: string) => {
-    if (cityOf(draft.area).name !== name) update({ area: cities.find((c) => c.name === name)!.areas[0], address: '' })
-  }
+  /** Another city means another address and another car, so the old ones go. */
+  const moveTo = (name: string): Partial<Draft> =>
+    cityOf(draft.area).name === name ? {} : { area: cities.find((c) => c.name === name)!.areas[0], address: '', carId: null }
+  const setCity = (name: string) => update(moveTo(name))
+  /** A car only serves its own company's city, so choosing one also settles the city. */
+  const chooseCar = (id: string, more: Partial<Draft> = {}) => update({ ...moveTo(companyOf(findCar(id)!).city), ...more, carId: id })
 
   /** Moves hearts tapped before signing in to the account. */
   async function enter(next: Profile) {
@@ -97,7 +101,7 @@ function useStoreValue() {
   }
 
   return {
-    draft, update, setCity, city: cityOf(draft.area), user, favourites, confirmed,
+    draft, update, setCity, chooseCar, city: cityOf(draft.area), user, favourites, confirmed,
     signUp: async (input: Parameters<typeof api.signUp>[0]) => enter(await api.signUp(input)),
     signIn: async (input: Parameters<typeof api.signIn>[0]) => enter(await api.signIn(input)),
     signOut: async () => {
@@ -141,15 +145,15 @@ export function useStore() {
   return store
 }
 
-/** Ids of cars already booked in the chosen city at the chosen date and time. Empty until a date is chosen. */
+/** Ids of cars already booked at the chosen date and time. Empty until a date is chosen. */
 export function useBusy() {
-  const { draft: { date, time, duration, area }, city } = useStore()
+  const { date, time, duration } = useStore().draft
   const [busy, setBusy] = useState<string[]>([])
   useEffect(() => {
     let live = true
     setBusy([])
-    if (dateOk(date)) api.busy({ date, time, duration, area }).then((ids) => { if (live) setBusy(ids) }, () => {})
+    if (dateOk(date)) api.busy({ date, time, duration }).then((ids) => { if (live) setBusy(ids) }, () => {})
     return () => { live = false }
-  }, [date, time, duration, city])
+  }, [date, time, duration])
   return busy
 }

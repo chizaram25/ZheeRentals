@@ -20,7 +20,7 @@ main { flex: 1; overflow-x: clip; }
 img { max-width: 100%; display: block; }
 a { color: inherit; }
 h1, h2, h3, p, dl, dd, ol, ul { margin: 0; padding: 0; }
-h1, h2, h3, .offers b, .price b, .promise dd, .fleet-names b, .occasions b, .total dt, .total dd { font-family: var(--display); }
+h1, h2, h3, .offers b, .price b, .promise dd, .occasions b, .total dt, .total dd { font-family: var(--display); }
 h1, h2, h3, .offers b { font-weight: 700; text-wrap: balance; }
 h1 { font-size: var(--title); line-height: 1.08; letter-spacing: -.028em; }
 h2 { font-size: var(--lg); line-height: 1.2; letter-spacing: -.018em; }
@@ -29,7 +29,7 @@ p, li { text-wrap: pretty; }
 b { font-weight: 600; }
 .price b { font-weight: 700; letter-spacing: -.015em; }
 .keep { white-space: nowrap; }
-.price, .rates, .summary dl, .review, .promise, .fleet-names, .adds, .tile em, .lengths, .days { font-variant-numeric: lining-nums tabular-nums; }
+.price, .rates, .summary dl, .review, .promise, .adds, .tile em, .lengths, .days { font-variant-numeric: lining-nums tabular-nums; }
 h3 a { text-decoration: none; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .icon { width: 20px; height: 20px; flex: none; }
@@ -121,19 +121,29 @@ input[type=range] { width: 100%; height: 44px; accent-color: var(--red); }
 main > .wrap + .wrap { padding-top: 24px; }
 main > .wrap > .head h2, .band h2, .day h2, .ask-first h2 { font-size: var(--title); line-height: 1.08; letter-spacing: -.028em; }
 .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 14px; }
-.fleet { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 40px; }
-.fleet .head { grid-column: 1 / -1; }
-.fleet-names { display: grid; grid-auto-rows: 1fr; }
-.fleet-names button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 58px; padding: 0 14px 0 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--muted); font-family: inherit; font-size: var(--sm); text-align: left; cursor: pointer; }
-.fleet-names b { font-size: var(--lg); font-weight: 700; color: var(--ink); }
-.fleet-names button:hover b { color: var(--red); }
-.fleet-names [aria-pressed=true] { padding: 0 14px; background: var(--red); border-color: var(--red); color: #fff; border-radius: var(--radius); }
-.fleet-names [aria-pressed=true] b { color: #fff !important; }
-.fleet-car { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.fleet-car > img { width: 100%; aspect-ratio: 16/8.4; object-fit: cover; }
-.fleet-about { padding: 22px 24px 24px; display: grid; gap: 18px; }
-.fleet-about h3 { font-size: var(--xl); line-height: 1.15; letter-spacing: -.022em; }
-.fleet-about > div:first-child { display: grid; gap: 8px; }
+/* City, then its rental companies, then a company's cars */
+.cities { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cities button { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; min-height: 64px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
+.cities b { font: 700 var(--lg)/1.2 var(--display); letter-spacing: -.018em; }
+.cities span { color: var(--muted); font-size: var(--sm); }
+.cities button:hover { border-color: var(--edge-line); }
+.cities [aria-pressed=true] { border-color: var(--red); background: var(--red); color: #fff; }
+.cities [aria-pressed=true] span { color: #fff; }
+.companies { display: grid; gap: 14px; }
+.company { scroll-margin-top: 90px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); overflow: hidden; }
+.company > h3 { font: inherit; letter-spacing: 0; }
+.company > h3 button { display: grid; grid-template-columns: minmax(0, 1fr) auto 176px 20px; align-items: center; gap: 24px; width: 100%; min-height: 92px; padding: 14px 20px; border: 0; background: none; color: var(--ink); font-family: inherit; text-align: left; cursor: pointer; }
+.company > h3 button:hover .who b { color: var(--red); }
+.company > h3 button:focus-visible { outline-offset: -4px; border-radius: 14px; }
+.who, .offer { display: grid; gap: 3px; }
+.who b { font: 700 var(--lg)/1.2 var(--display); letter-spacing: -.018em; }
+.who span, .offer span { color: var(--muted); font-size: var(--sm); }
+.peek { display: flex; gap: 6px; }
+.peek img { width: 84px; height: 56px; object-fit: cover; border-radius: 8px; }
+.company > h3 .icon { transform: rotate(90deg); transition: transform .25s; }
+.company [aria-expanded=true] .icon { transform: rotate(-90deg); }
+.company > div { padding: 6px 20px 20px; }
+.owner { font-size: var(--sm); }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; }
 .rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 1px solid var(--line); }
 .rates div { padding: 10px 0 10px 14px; border-left: 1px solid var(--line); }
@@ -168,12 +178,6 @@ main > .wrap > .head h2, .band h2, .day h2, .ask-first h2 { font-size: var(--tit
 .day ol { list-style: none; }
 .day li { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 20px; padding: 18px 0; border-top: 1px solid var(--line); }
 .day li b { color: var(--red); }
-.places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 40px; }
-.places > div { display: grid; gap: 10px; align-content: start; padding-top: 18px; border-top: 1px solid var(--edge-line); }
-.places h3 { font-size: var(--xl); line-height: 1.15; letter-spacing: -.022em; }
-.places p { color: var(--muted); }
-.places a { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-weight: 600; text-decoration: none; }
-.places a:hover { color: var(--red); }
 .ask-first { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: 40px; }
 .ask-first > div:first-child { display: grid; gap: 14px; align-content: start; justify-items: start; }
 
@@ -275,7 +279,7 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
 .badge { position: absolute; top: 14px; left: 12px; padding: 5px 12px; border-radius: var(--radius); background: var(--ink); color: #fff; font-size: var(--xs); font-weight: 600; }
 .booked .picture { opacity: .55; }
 .when { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: var(--radius); background: var(--tint); font-size: var(--sm); }
-.when button { white-space: nowrap; min-height: 44px; margin-left: auto; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
+.when button { flex: none; white-space: nowrap; min-height: 44px; margin-left: auto; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; cursor: pointer; }
 .ask { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .ask p { flex-basis: 100%; font-weight: 600; }
 .button:disabled { opacity: .6; cursor: default; }
@@ -347,11 +351,11 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
   .split .summary { position: static; }
   .occasions { grid-template-columns: 1fr 1fr; }
   .filters { position: static; }
-  .fleet, .estimate, .day, .ask-first { grid-template-columns: minmax(0, 1fr); }
-  .fleet-names { display: flex; gap: 8px; overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter) 6px; }
-  .fleet-names button { flex: none; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
-  .fleet-names b { font-size: var(--base); white-space: nowrap; }
-  .fleet-names span { display: none; }
+  .estimate, .day, .ask-first { grid-template-columns: minmax(0, 1fr); }
+  .company > h3 button { grid-template-columns: minmax(0, 1fr) auto 140px 20px; gap: 14px; }
+  .peek img { width: 54px; height: 40px; }
+  /* The companies come first, and the filters after them */
+  .filters { order: 1; }
   .day img { aspect-ratio: 3/2; object-position: 50% 30%; }
   .search { grid-template-columns: 1fr 1fr; bottom: -180px; }
   .search .button { grid-column: 1 / -1; }
@@ -359,6 +363,16 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
   footer { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 700px) {
+  .cities { gap: 8px; }
+  .cities button { min-height: 60px; padding: 10px 12px; }
+  .cities b { font-size: var(--base); }
+  .cities span { font-size: var(--xs); }
+  .company > h3 button { grid-template-columns: minmax(0, 1fr) 20px; gap: 12px 14px; padding: 16px; }
+  .peek { grid-row: 2; grid-column: 1 / -1; }
+  .peek img { flex: 1; width: 0; height: 64px; }
+  .offer { grid-row: 3; grid-column: 1 / -1; display: flex; justify-content: space-between; }
+  .company > h3 .icon { grid-row: 1; grid-column: 2; }
+  .company > div { padding: 4px 12px 14px; }
   footer { padding-bottom: 110px; }
   .split .buy { position: sticky; bottom: 92px; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px; border-color: #ffffffa6; border-radius: 18px; background: #fffdf899; -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7); box-shadow: 0 8px 28px #3a241a38; }
   .buy .muted, .buy .rates { display: none; }
@@ -377,7 +391,6 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
   .hero-video::after { background: linear-gradient(#140d0b1a 25%, #140d0bd9 78%); }
   .hero-video button { top: 14px; right: var(--gutter); }
   .search { position: relative; left: 0; bottom: 0; margin: -34px var(--gutter) 0; right: 0; padding: 16px; gap: 12px; }
-  .places { grid-template-columns: minmax(0, 1fr); }
   .promise { grid-template-columns: 1fr 1fr; padding-top: 28px !important; gap: 16px; }
   .promise dd { font-size: var(--md); }
   .occasions { gap: 12px; }

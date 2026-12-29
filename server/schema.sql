@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   total      integer NOT NULL,
   details    jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  -- Each city has its own cars. The database itself refuses two confirmed hires of one car that overlap.
+  -- The database itself refuses two confirmed hires of one car that overlap.
   CONSTRAINT one_hire_per_city_car EXCLUDE USING gist (city WITH =, car_id WITH =, blocked WITH &&) WHERE (status = 'confirmed')
 );
 

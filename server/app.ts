@@ -145,14 +145,14 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     return c.json({ ok: true })
   })
 
-  /** Which of a city's cars are taken at a time. Says nothing about who booked them. */
+  /** Which cars are taken at a time. Says nothing about who booked them. */
   app.get('/api/busy', async (c) => {
     const slot = readSlot(c.req.query())
     if (typeof slot === 'string') return fail(400, slot)
     const { from, to } = blockedWindow(slot)
     const { rows } = await db.query(
-      `SELECT DISTINCT car_id FROM bookings WHERE status = 'confirmed' AND city = $3 AND blocked && tstzrange($1::timestamptz, $2::timestamptz)`,
-      [from.toISOString(), to.toISOString(), cityOf(c.req.query('area') ?? '').name])
+      `SELECT DISTINCT car_id FROM bookings WHERE status = 'confirmed' AND blocked && tstzrange($1::timestamptz, $2::timestamptz)`,
+      [from.toISOString(), to.toISOString()])
     return c.json(rows.map((r) => r.car_id))
   })
 

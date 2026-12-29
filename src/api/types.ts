@@ -11,8 +11,7 @@ export interface Api {
   changePassword(current: string, next: string): Promise<void>
   deleteAccount(password: string): Promise<void>
   setFavourite(carId: string, on: boolean): Promise<void>
-  /** Cars already taken in the city that `area` is in. */
-  busy(slot: Slot & { area: string }): Promise<string[]>
+  busy(slot: Slot): Promise<string[]>
   bookings(): Promise<Booking[]>
   book(input: BookingInput): Promise<Booking>
   cancel(number: string): Promise<Booking>

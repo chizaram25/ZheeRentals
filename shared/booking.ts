@@ -1,4 +1,4 @@
-import { areas, extras, findCar, findDuration, findOccasion, type DurationId, type ExtraId, type OccasionId } from './catalog.ts'
+import { cityOf, companyOf, extras, findCar, findDuration, findOccasion, type DurationId, type ExtraId, type OccasionId } from './catalog.ts'
 import { firstDate, hoursFrom, lastDate, pickupAt, pickupTimes } from './dates.ts'
 import { quote } from './pricing.ts'
 
@@ -63,7 +63,9 @@ export function readBooking(raw: Record<string, unknown>): (BookingInput & { tot
   const name = text(raw.name, 100), phone = text(raw.phone, 30), address = text(raw.address, 200), area = text(raw.area, 40)
   if (name.length < 2 || address.length < 3) return 'Add your name and the street address for pickup.'
   if (!validPhone(phone)) return 'Enter a phone number with 8 to 15 digits.'
-  if (!areas.includes(area)) return 'Choose a pickup area from the list.'
+  const { name: owner, city } = companyOf(car)
+  if (!cityOf(area).areas.includes(area)) return 'Choose a pickup area from the list.'
+  if (cityOf(area).name !== city) return `This car belongs to ${owner} and can only be booked in ${city}.`
   const payment = raw.payment
   if (payment !== 'card' && payment !== 'bank' && payment !== 'cash') return 'Choose how you would like to pay.'
   return {

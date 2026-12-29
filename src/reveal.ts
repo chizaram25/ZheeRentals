@@ -4,12 +4,11 @@ const up: Keyframe = { opacity: 0, transform: 'translateY(36px)' }
 
 /** How each part of a page comes in the first time it is scrolled to. */
 const entrances: Entrance[] = [
-  ['.promise > div, .head, .occasions a, .offers a, .card, .grid > .summary, .panel, .ticks li, .fleet-car, .faq details', up, 650],
-  ['.estimate-form > *, .day h2, .day li, .day p, .ask-first > div:first-child > *, .places > div', up, 650],
-  ['.fleet-names button', { opacity: 0, transform: 'translateX(-36px)' }, 550],
+  ['.promise > div, .head, .occasions a, .offers a, .card, .grid > .summary, .panel, .ticks li, .faq details', up, 650],
+  ['.estimate-form > *, .day h2, .day li, .day p, .ask-first > div:first-child > *, .companies > .company', up, 650],
   ['.bill', { opacity: 0, transform: 'translateX(56px)' }, 750],
-  // Photos settle back into their frames, and the large one is uncovered from the top.
-  ['.fleet-car > img, .occasions img, .card .picture img', { transform: 'scale(1.18)' }, 1100],
+  // Photos settle back into their frames, and the driver's is uncovered from the top.
+  ['.occasions img, .card .picture img', { transform: 'scale(1.18)' }, 1100],
   ['.day > img', { clipPath: 'inset(0 0 100% 0)' }, 1000],
 ]
 const everything = entrances.map(([selector]) => selector).join()

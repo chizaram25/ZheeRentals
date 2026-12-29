@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { cityOf } from '../data'
+import { cityOf, type Company } from '../data'
 import routes from './routes.json'
 
 const RED = '#c1121f', INK = '#1f1715'
@@ -33,30 +33,31 @@ function spot({ points, at, length }: ReturnType<typeof measure>, share: number)
 const place = (kind: string) => L.divIcon({ className: `map-place ${kind}`, iconSize: [16, 16] })
 
 /** A street map with the car driving from the garage to the pickup area. */
-export default function LiveMap({ area, travelled, moving }: { area: string; travelled: number; moving: boolean }) {
+export default function LiveMap({ company, area, travelled, moving }: { company: Company; area: string; travelled: number; moving: boolean }) {
   const box = useRef<HTMLDivElement>(null)
   const drawn = useRef<{ map: L.Map; car: L.Marker; behind: L.Polyline; road: ReturnType<typeof measure> }>(null)
   const [follow, setFollow] = useState(false)
   const following = useRef(false) // for the map's own events
 
   useEffect(() => {
-    const road = measure(routes[area as keyof typeof routes] as Point[])
+    const roads: Record<string, Point[]> = routes[company.id as keyof typeof routes] as never
+    const road = measure(roads[area] ?? Object.values(roads)[0])
     const touch = matchMedia('(pointer: coarse)').matches
     // One finger, or the wheel, keeps scrolling the page. Two fingers or the buttons move the map.
     const map = L.map(box.current!, { scrollWheelZoom: false, dragging: !touch, zoomSnap: .25, zoomControl: false })
     L.control.zoom({ position: 'bottomleft' }).addTo(map)
     map.attributionControl.setPrefix(false)
     // Under the street map: the main roads we use, so the trip still makes sense if the street map can't load.
-    const roads = L.polyline(cityOf(area).areas.map((a) => routes[a as keyof typeof routes]) as Point[][], { color: '#fffefa', weight: 6, interactive: false }).addTo(map)
+    const plain = L.polyline(Object.values(roads), { color: '#fffefa', weight: 6, interactive: false }).addTo(map)
     const streets = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map)
-    streets.once('tileload', () => roads.remove())
+    streets.once('tileload', () => plain.remove())
     L.polyline(road.points, { color: '#fff', weight: 10, opacity: .9 }).addTo(map)
     L.polyline(road.points, { color: RED, weight: 5 }).addTo(map)
     const behind = L.polyline([], { color: INK, weight: 5 }).addTo(map)
     const names = { permanent: true, className: 'map-name' }
-    L.marker(road.points[0], { icon: place('from'), keyboard: false }).bindTooltip('ZheeRentals garage', { ...names, direction: 'top', offset: [0, -12] }).addTo(map)
+    L.marker(road.points[0], { icon: place('from'), keyboard: false }).bindTooltip(company.name, { ...names, direction: 'top', offset: [0, -12] }).addTo(map)
     L.marker(road.points.at(-1)!, { icon: place('to'), keyboard: false }).bindTooltip(`Pickup in ${area}`, { ...names, direction: 'bottom', offset: [0, 12] }).addTo(map)
     map.createPane('car').style.zIndex = '660' // above the labels
     const car = L.marker(road.points[0], { pane: 'car', icon: L.divIcon({ className: 'map-car', html: CAR, iconSize: [22, 40] }), keyboard: false }).addTo(map)

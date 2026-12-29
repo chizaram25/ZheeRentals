@@ -3,7 +3,7 @@ import { canCancel, type Booking } from '../../shared/booking.ts'
 import { clock, longDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES, stages, stageTimes, track } from '../../shared/tracking.ts'
-import { cityOf, findCar, findDuration, findOccasion } from '../data'
+import { cityOf, companyOf, findCar, findDuration, findOccasion, type Car } from '../data'
 import { useStore } from '../store'
 import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
@@ -14,6 +14,7 @@ const LiveMap = lazy(() => import('../map/LiveMap'))
 
 const Facts = ({ b }: { b: Booking }) => (
   <dl>
+    <div><dt>Rental company</dt><dd>{companyOf(findCar(b.carId)!).name}</dd></div>
     <div><dt>Occasion</dt><dd>{findOccasion(b.occasion)?.name}</dd></div>
     <div><dt>Date</dt><dd>{longDate(b.date)}</dd></div>
     <div><dt>Pickup time</dt><dd>{clock(b.time)}, {findDuration(b.duration).name.toLowerCase()}</dd></div>
@@ -31,7 +32,7 @@ export function Confirmed() {
     <section className="confirmed">
       <span className="tick"><Icon name="check" /></span>
       <h1>Booking confirmed</h1>
-      <p>Thank you, {b.name.split(' ')[0]}. Your {car.name} is reserved.</p>
+      <p>Thank you, {b.name.split(' ')[0]}. {companyOf(car).name} has reserved your {car.name}.</p>
       <div className="summary"><CarPicture car={car} /><Facts b={b} /></div>
       <Button href={`#booking-${b.number}`}>View and track booking</Button>
       <a className="plain" href="#home">Back to home</a>
@@ -100,7 +101,7 @@ export function BookingPage({ number }: { number: string }) {
       <div className="split">
         <div>
           <h1>{car.name}</h1>
-          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} car={car.name} />}
+          {b.status === 'cancelled' ? <p className="lead">This booking was cancelled. The car is free for someone else.</p> : <Tracking b={b} car={car} />}
         </div>
         <aside className="summary">
           <CarPicture car={car} />
@@ -116,7 +117,7 @@ const MINUTE = 60_000
 const DEMO_SECONDS = 24
 
 /** Follows the clock. The demo drives the whole trip in a few seconds. */
-function Tracking({ b, car }: { b: Booking; car: string }) {
+function Tracking({ b, car }: { b: Booking; car: Car }) {
   const [now, setNow] = useState(() => new Date())
   const [playing, setPlaying] = useState(false)
   const times = stageTimes(b)
@@ -145,7 +146,7 @@ function Tracking({ b, car }: { b: Booking; car: string }) {
   const [big, small] = [
     [`Sets off at ${leaves}`, longDate(b.date)],
     [`Sets off at ${leaves}`, `Your driver is assigned. Pickup is at ${clock(b.time)}.`],
-    [`${minutes(minutesAway)} away`, `Your ${car} is on the way and arrives at ${clock(b.time)}.`],
+    [`${minutes(minutesAway)} away`, `Your ${car.name} is on the way and arrives at ${clock(b.time)}.`],
     ['Your car is here', `Your driver is waiting in ${b.area}.`],
     ['Trip finished', 'Thank you for choosing ZheeRentals.'],
   ][stage]
@@ -163,7 +164,7 @@ function Tracking({ b, car }: { b: Booking; car: string }) {
           <p role="status"><b>{big}</b><span>{small}</span></p>
           <Button line onClick={() => setPlaying(!playing)}>{playing ? 'Stop the demo' : 'Play a demo trip'}</Button>
         </div>
-        <Suspense fallback={<div className="map" />}><LiveMap area={b.area} travelled={travelled} moving={stage === 2} /></Suspense>
+        <Suspense fallback={<div className="map" />}><LiveMap company={companyOf(car)} area={b.area} travelled={travelled} moving={stage === 2} /></Suspense>
         <p className="muted">This is a portfolio project, so the car is simulated: it follows the clock along the real roads. The pin marks the area, not your exact address.</p>
       </section>
       <ol className="stages">

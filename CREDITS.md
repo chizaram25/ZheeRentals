@@ -1,6 +1,6 @@
 # Photo sources
 
-Every photo is from Pexels, cropped:
+Every photo is from Pexels, cropped, some with the number plate blurred:
 
 - `7-series-side.jpg`: https://www.pexels.com/photo/bmw-7-series-m-sport-with-20-inch-wheels-27489640/
 - `7-series-airfield.jpg`: https://www.pexels.com/photo/bmw-7er-28284095/
@@ -12,6 +12,15 @@ Every photo is from Pexels, cropped:
 - `range-rover-front.jpg`: https://www.pexels.com/photo/luxury-suv-modern-range-rover-vogue-in-urban-setting-36646943/
 - `range-rover-rear.jpg`: https://www.pexels.com/photo/sleek-range-rover-suv-on-urban-street-36646945/
 - `v-class-front.jpg`: https://www.pexels.com/photo/black-mercedes-v-class-parked-by-the-sidewalk-with-the-side-door-open-17455633/
+- `flying-spur.jpg`: https://www.pexels.com/photo/bentley-classic-car-parked-on-the-road-11288838/
+- `continental-orange.jpg`: https://www.pexels.com/photo/orange-bentley-continental-gt-13474778/
+- `sport-black.jpg`: https://www.pexels.com/photo/black-land-rover-range-river-sport-svr-17252045/
+- `sport-white.jpg`: https://www.pexels.com/photo/luxury-suv-by-waterfront-at-sunrise-28496683/
+- `land-cruiser-red.jpg`: https://www.pexels.com/photo/parked-toyota-land-cruiser-18029607/
+- `land-cruiser-black.jpg`: https://www.pexels.com/photo/three-toyota-land-cruiser-18029645/
+- `ghost-black.jpg`: https://www.pexels.com/photo/rolls-royce-ghost-the-epitome-of-luxury-and-class-28374850/
+- `wraith.jpg`: https://www.pexels.com/photo/blue-rolls-royce-wraith-16052837/
+- `prado.jpg`: https://www.pexels.com/photo/photo-of-a-suv-toyota-car-11114271/
 - `driver-door.jpg`: https://www.pexels.com/photo/8425056/
 - `sclass-studio.jpg`: https://www.pexels.com/photo/18369292/
 - `sclass-studio-high.jpg`: https://www.pexels.com/photo/18369291/

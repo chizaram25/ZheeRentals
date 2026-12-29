@@ -22,11 +22,20 @@ import xDecor from './img/x-decor.jpg'
 import xChampagne from './img/x-champagne.jpg'
 import xCarpet from './img/x-carpet.jpg'
 import xPhoto from './img/x-photo.jpg'
+import csOrange from './img/continental-orange.jpg'
+import fsFront from './img/flying-spur.jpg'
+import lcBlack from './img/land-cruiser-black.jpg'
+import lcRed from './img/land-cruiser-red.jpg'
+import spBlack from './img/sport-black.jpg'
+import spWhite from './img/sport-white.jpg'
+import ghBlack from './img/ghost-black.jpg'
+import prRear from './img/prado.jpg'
+import wrFront from './img/wraith.jpg'
 import * as catalog from '../shared/catalog.ts'
 import type { ExtraId, OccasionId } from '../shared/catalog.ts'
 
-export { areas, cities, cityOf, durations, findDuration } from '../shared/catalog.ts'
-export type { BodyType, DurationId, ExtraId, OccasionId } from '../shared/catalog.ts'
+export { areas, carsOf, cities, cityOf, companies, companyOf, durations, findDuration } from '../shared/catalog.ts'
+export type { BodyType, Company, DurationId, ExtraId, OccasionId } from '../shared/catalog.ts'
 
 export interface Photo { src: string; alt: string }
 export type Car = catalog.Car & { photos: Photo[] }
@@ -36,8 +45,6 @@ const photos: Record<string, Photo[]> = {
   's-class': [
     { src: scStudio, alt: 'Black Mercedes S-Class in a white studio' },
     { src: scHigh, alt: 'The S-Class from above the front corner' },
-    { src: scGrille, alt: 'The S-Class from the front, under trees' },
-    { src: scWedding, alt: 'An S-Class dressed with flowers and ribbon for a wedding' },
   ],
   'ghost': [
     { src: ghAlley, alt: 'White Rolls-Royce Ghost between brick buildings' },
@@ -45,7 +52,6 @@ const photos: Record<string, Photo[]> = {
   ],
   '7-series': [
     { src: bmSide, alt: 'Black BMW 7 Series from the side, under a tree' },
-    { src: bmAirfield, alt: 'Black BMW 7 Series on an airfield' },
   ],
   'continental': [
     { src: coFront, alt: 'Dark blue Bentley Continental GT from the front corner' },
@@ -54,7 +60,6 @@ const photos: Record<string, Photo[]> = {
     { src: a8Front, alt: 'Black Audi A8 parked by a mountain road' },
   ],
   'g-class': [
-    { src: gcStreet, alt: 'Grey Mercedes G-Class parked at dusk' },
     { src: gcStudio, alt: 'Black G-Class under studio lights' },
     { src: gcSide, alt: 'Black G-Class from the side' },
   ],
@@ -65,6 +70,19 @@ const photos: Record<string, Photo[]> = {
   'v-class': [
     { src: vcFront, alt: 'Black Mercedes people carrier with its side door open' },
   ],
+  'prado': [{ src: prRear, alt: 'Silver Toyota Prado from behind, on open ground' }],
+  'ghost-abuja': [{ src: ghBlack, alt: 'Black Rolls-Royce Ghost from the front' }],
+  'wraith': [{ src: wrFront, alt: 'Blue and silver Rolls-Royce Wraith from the front' }],
+  'flying-spur': [{ src: fsFront, alt: 'Deep red Bentley Flying Spur from the front' }],
+  's-class-abuja': [{ src: scGrille, alt: 'Black Mercedes S-Class from the front, under trees' }],
+  'sport-black': [{ src: spBlack, alt: 'Black Range Rover Sport in a white studio' }],
+  '7-series-abuja': [{ src: bmAirfield, alt: 'Black BMW 7 Series on an airfield' }],
+  'land-cruiser-abuja': [{ src: lcRed, alt: 'Dark red Toyota Land Cruiser on a paved yard' }],
+  'maybach': [{ src: scWedding, alt: 'Mercedes-Maybach S-Class dressed with flowers and ribbon for a wedding' }],
+  'land-cruiser-ph': [{ src: lcBlack, alt: 'Black Toyota Land Cruiser from the side' }],
+  'g-class-ph': [{ src: gcStreet, alt: 'Grey Mercedes G-Class parked at dusk' }],
+  'sport-white': [{ src: spWhite, alt: 'White Range Rover Sport beside a lake at sunrise' }],
+  'continental-orange': [{ src: csOrange, alt: 'Orange Bentley Continental GT beside a concrete wall' }],
 }
 
 const occasionImages: Record<OccasionId, string> = {

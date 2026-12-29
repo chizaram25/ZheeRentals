@@ -1,5 +1,4 @@
 import { canCancel, clashes, passwordOk, PASSWORD_RULE, readAccount, readBooking, type Booking, type Slot } from '../../shared/booking.ts'
-import { cityOf } from '../../shared/catalog.ts'
 import { addDays, firstDate, fromKey, toKey } from '../../shared/dates.ts'
 import { ApiError, type Api, type Profile } from './types.ts'
 
@@ -35,15 +34,15 @@ function signedIn(s: Saved) {
   return m
 }
 
-/** A made-up booking so the preview has a car that is taken: the Ghost in Lagos, all of next Saturday. */
+/** A made-up booking so the preview has a car that is taken: the Ghost, all of next Saturday. */
 function sampleSlot(): Slot {
   const first = fromKey(firstDate())
   return { date: toKey(addDays(first, (6 - first.getDay() + 7) % 7)), time: '08:00', duration: 'day' }
 }
-const taken = (s: Saved, area: string) => [
-  { carId: 'ghost', area: 'Ikoyi', ...sampleSlot() },
+const taken = (s: Saved) => [
+  { carId: 'ghost', ...sampleSlot() },
   ...s.members.flatMap((m) => m.bookings).filter((b) => b.status === 'confirmed'),
-].filter((b) => cityOf(b.area) === cityOf(area))
+]
 
 export const browserApi: Api = {
   async me() { return profile(member(read())) },
@@ -88,12 +87,12 @@ export const browserApi: Api = {
     m.favourites = on ? [...new Set([...m.favourites, id])] : m.favourites.filter((f) => f !== id)
     write(s)
   },
-  async busy(slot) { return [...new Set(taken(read(), slot.area).filter((b) => clashes(b, slot)).map((b) => b.carId))] },
+  async busy(slot) { return [...new Set(taken(read()).filter((b) => clashes(b, slot)).map((b) => b.carId))] },
   async bookings() { return signedIn(read()).bookings },
   async book(raw) {
     const s = read(), m = signedIn(s), input = readBooking({ ...raw })
     if (typeof input === 'string') throw new ApiError(400, input)
-    if (taken(s, input.area).some((b) => b.carId === input.carId && clashes(b, input)))
+    if (taken(s).some((b) => b.carId === input.carId && clashes(b, input)))
       throw new ApiError(409, 'Someone has just booked this car for that time. Choose another time or car.')
     const number = `ZR${input.date.slice(2, 4)}${String(Math.floor(Math.random() * 1_000_000)).padStart(6, '0')}`
     const booking: Booking = { ...input, number, status: 'confirmed' }
