@@ -2,7 +2,7 @@
   color-scheme: light;
   --bg: #f7f3ea; --panel: #fffefa; --tint: #ece5d6; --ink: #1f1715; --muted: #655a54; --line: #ddd4c3; --edge-line: #a99c8a;
   --red: #c1121f; --red-deep: #960b16; --blush: #fdeeea;
-  --radius: 4px;
+  --radius: 4px; --ring: var(--ink);
   /* Type: Red Hat Display for headings and prices, Red Hat Text for everything else */
   --display: 'Red Hat Display Variable', 'Red Hat Text Variable', Arial, sans-serif;
   --text: 'Red Hat Text Variable', Arial, sans-serif;
@@ -62,10 +62,10 @@ footer .logo + p { padding-top: 10px; max-width: 26ch; }
 .small { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid #cfc4b0; color: var(--muted); font-size: var(--sm); }
 
 /* Buttons and inputs */
-.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 1px solid var(--red); border-radius: var(--radius); background: var(--red); color: #fff; font-family: inherit; font-size: var(--base); font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
-.button:hover { background: var(--red-deep); border-color: var(--red-deep); }
-.button.line { background: none; border-color: var(--ink); color: var(--ink); }
-.button.line:hover { background: var(--ink); color: #fff; }
+.button { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 1px solid #ffffff59; border-radius: 14px; background: var(--red); box-shadow: inset 0 1px #ffffff59, 0 6px 16px #7a0c1433; color: #fff; font-family: inherit; font-size: var(--base); font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.button:hover { background: var(--red-deep); }
+.button.line { border-color: #d9cdb8; background: #f6efe2; box-shadow: inset 0 1px #fff, 0 4px 12px #3a241a1f; color: var(--ink); }
+.button.line:hover { background: #ece2cf; }
 .button.wide { width: 100%; }
 label { font-size: var(--sm); font-weight: 600; }
 .field { position: relative; }
@@ -164,13 +164,13 @@ main > .wrap > .head h2, .band h2, .day h2, .ask-first h2 { font-size: var(--tit
 .card .body { padding: 16px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; }
 .picture { position: relative; aspect-ratio: 16/10; background: var(--panel); overflow: hidden; display: grid; place-items: center; }
 .picture img { width: 100%; height: 100%; object-fit: cover; }
-.heart { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.heart { isolation: isolate; position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .heart[aria-pressed=true] { color: var(--red); }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: var(--sm); }
 .facts .icon:not(:first-child) { margin-left: 10px; }
 .price b { font-size: var(--md); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chips a { display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--radius); border: 1px solid var(--line); background: var(--panel); text-decoration: none; font-size: var(--sm); font-weight: 500; }
+.chips a { display: flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); text-decoration: none; font-size: var(--sm); font-weight: 500; }
 .chips a[aria-current] { border-color: var(--red); background: var(--red); color: #fff; }
 .listing { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px; align-items: start; }
 .listing > div { display: grid; gap: 14px; }
@@ -224,7 +224,7 @@ legend { font-size: var(--sm); font-weight: 600; padding: 0 0 8px; }
 .lengths { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .lengths label { position: relative; }
 .lengths input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-.lengths span { display: block; text-align: center; padding: 12px 6px; border: 1px solid var(--edge-line); background: var(--panel); border-radius: var(--radius); font-size: var(--sm); font-weight: 400; }
+.lengths span { display: block; text-align: center; padding: 12px 6px; border: 1px solid var(--edge-line); background: var(--panel); border-radius: 14px; font-size: var(--sm); font-weight: 400; }
 .lengths b { display: block; font-size: var(--base); }
 .lengths :checked + span { background: var(--red); color: #fff; border-color: var(--red); }
 .lengths :focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }

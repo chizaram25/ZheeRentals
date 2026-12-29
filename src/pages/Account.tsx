@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { ApiError, isPreview } from '../api/index.ts'
 import { useStore } from '../store'
+import { Button } from '../Button'
 import { Icon } from '../ui'
 import { go } from '../router'
 
@@ -42,7 +43,7 @@ export function SignIn({ start = 'in', title, onDone }: { start?: 'in' | 'up'; t
         value={form.password} onChange={(e) => set({ password: e.target.value })} />{up && <small>At least 8 characters</small>}</label>
       {isPreview && <p className="notice"><b>Preview.</b> Accounts here stay in this browser only. Use a made-up password.</p>}
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="button wide" disabled={sending}>{sending ? 'One moment…' : up ? 'Create account' : 'Sign in'}</button>
+      <Button wide disabled={sending}>{sending ? 'One moment…' : up ? 'Create account' : 'Sign in'}</Button>
     </form>
   )
 }
@@ -64,7 +65,7 @@ export function Profile() {
         <a href="#help"><Icon name="help" />Help<Icon name="next" /></a>
       </nav>
       {error && <p className="error" role="alert">{error}</p>}
-      <button className="button line" onClick={() => signOut().then(() => go('home'), (e) => setError(problem(e)))}>Sign out</button>
+      <Button line onClick={() => signOut().then(() => go('home'), (e) => setError(problem(e)))}>Sign out</Button>
     </div>
   )
 }
@@ -90,7 +91,7 @@ function Panel({ title, action, onSend, children }: { title: string; action: str
       <h2>{title}</h2>
       {children}
       {note && <p className={note.ok ? 'fine' : 'error'} role="status">{note.text}</p>}
-      <button className="button" disabled={sending}>{sending ? 'One moment…' : action}</button>
+      <Button disabled={sending}>{sending ? 'One moment…' : action}</Button>
     </form>
   )
 }

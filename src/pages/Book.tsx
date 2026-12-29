@@ -8,6 +8,7 @@ import { api } from '../api/index.ts'
 import { bookingSteps, missingStep, useStore } from '../store'
 import { go } from '../router'
 import { DateField } from '../Calendar'
+import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
 import { problem, SignIn } from './Account'
 
@@ -59,7 +60,7 @@ export function BookStep({ route }: { route: string }) {
     return (
       <Empty icon="bookings" title={car ? 'One step to finish first' : 'Choose a car first'}>
         <p>{car ? 'This page needs an earlier answer.' : 'Pick the car you want, then we will take you through the booking.'}</p>
-        <a className="button" href={`#${blocked ?? 'cars'}`}>{car ? 'Go to that step' : 'Browse cars'}</a>
+        <Button href={`#${blocked ?? 'cars'}`}>{car ? 'Go to that step' : 'Browse cars'}</Button>
       </Empty>
     )
   }
@@ -158,7 +159,7 @@ export function BookStep({ route }: { route: string }) {
           <h1>{title}</h1>
           {steps[at]}
           {error && <p className="error" role="alert">{error}</p>}
-          <button className="button wide" disabled={sending}>{sending ? 'One moment…' : at === 4 ? 'Confirm booking' : at === 2 && !draft.extras.length ? 'Continue without extras' : 'Continue'}<Icon name="next" /></button>
+          <Button wide disabled={sending}>{sending ? 'One moment…' : at === 4 ? 'Confirm booking' : at === 2 && !draft.extras.length ? 'Continue without extras' : 'Continue'}<Icon name="next" /></Button>
         </form>}
         <Summary car={car} occasion={occasion && car.occasions.includes(occasion.id) ? occasion : undefined} dated={at > 0} />
       </div>

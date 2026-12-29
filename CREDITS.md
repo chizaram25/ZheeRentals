@@ -27,3 +27,7 @@ Every photo is from Pexels, cropped:
 - `x-decor.jpg`: https://www.pexels.com/photo/37828110/
 - `x-champagne.jpg`: https://www.pexels.com/photo/6960140/
 - `x-photo.jpg`: https://www.pexels.com/photo/15380336/
+
+## Glass buttons
+
+The glass effect on the buttons is from [OneKit UI](https://onekitui.com) (MIT licence). Its files are in `src/glass/`, with the licence in `src/glass/LICENSE.txt`. Only the import paths were changed.

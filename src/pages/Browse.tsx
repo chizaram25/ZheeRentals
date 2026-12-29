@@ -4,6 +4,7 @@ import { naira } from '../../shared/pricing.ts'
 import { dateOk, useBusy, useStore } from '../store'
 import { go } from '../router'
 import { clock, shortDate } from '../../shared/dates.ts'
+import { Button } from '../Button'
 import { CarCard, Empty, Heart, Icon, Rates } from '../ui'
 
 const priceFloor = Math.min(...cars.map((c) => c.dayRate))
@@ -56,7 +57,7 @@ export function Cars({ occasion }: { occasion: OccasionId | null }) {
           {found.length
             ? <div className="grid">{found.map((c) => <CarCard key={c.id} car={c} booked={busy.includes(c.id)} />)}</div>
             : <div className="panel"><p>No cars match. Try a higher price or another type.</p>
-                <button className="button line" onClick={() => { setBody(''); setMax(priceCap) }}>Clear filters</button></div>}
+                <Button line onClick={() => { setBody(''); setMax(priceCap) }}>Clear filters</Button></div>}
         </div>
       </div>
     </div>
@@ -100,7 +101,7 @@ export function CarDetails({ car }: { car: Car }) {
           <p className="price"><b>{naira(car.dayRate)}</b> a day</p>
           <Rates car={car} />
           {booked && <p className="error">Already booked on {shortDate(draft.date)} at {clock(draft.time)}. You can choose another time.</p>}
-          <button className="button" onClick={() => { update({ carId: car.id }); go('book-package') }}>Book this car<Icon name="next" /></button>
+          <Button onClick={() => { update({ carId: car.id }); go('book-package') }}>Book this car<Icon name="next" /></Button>
           <p className="muted">Before package, extras and service fee. Free to cancel up to 48 hours before pickup.</p>
         </aside>
       </div>
@@ -113,6 +114,6 @@ export function CarDetails({ car }: { car: Car }) {
 export function Favourites() {
   const { favourites } = useStore()
   const saved = cars.filter((c) => favourites.includes(c.id))
-  if (!saved.length) return <Empty icon="heart" title="No favourites yet"><p>Tap the heart on any car to keep it here.</p><a className="button" href="#cars">Browse cars</a></Empty>
+  if (!saved.length) return <Empty icon="heart" title="No favourites yet"><p>Tap the heart on any car to keep it here.</p><Button href="#cars">Browse cars</Button></Empty>
   return <div className="wrap"><h1>Favourites</h1><div className="grid">{saved.map((c) => <CarCard key={c.id} car={c} />)}</div></div>
 }

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Car } from './data'
 import { durations } from '../shared/catalog.ts'
 import { naira } from '../shared/pricing.ts'
+import { Button, Glass } from './Button'
 import { useStore } from './store'
 
 const paths = {
@@ -46,8 +47,8 @@ export function Heart({ car }: { car: Car }) {
   const { favourites, toggleFavourite } = useStore()
   const on = favourites.includes(car.id)
   return (
-    <button className="heart" aria-pressed={on} aria-label={`Save ${car.name} to favourites`} onClick={() => toggleFavourite(car.id)}>
-      <Icon name="heart" filled={on} />
+    <button data-glass-host="" className="heart" aria-pressed={on} aria-label={`Save ${car.name} to favourites`} onClick={() => toggleFavourite(car.id)}>
+      <Glass /><Icon name="heart" filled={on} />
     </button>
   )
 }
@@ -70,7 +71,7 @@ export const CarCard = ({ car, booked }: { car: Car; booked?: boolean }) => (
       <p className="blurb">{car.blurb}</p>
       <div className="foot">
         <p className="price"><b>{naira(car.dayRate)}</b> a day<small>{naira(car.dayRate / 2)} for 3 hours</small></p>
-        <a className="button line" href={`#car-${car.id}`}>View car</a>
+        <Button line href={`#car-${car.id}`}>View car</Button>
       </div>
     </div>
   </article>

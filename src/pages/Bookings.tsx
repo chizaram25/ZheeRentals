@@ -5,6 +5,7 @@ import { naira } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES, stages, stageTimes, track } from '../../shared/tracking.ts'
 import { findCar, findDuration, findOccasion } from '../data'
 import { useStore } from '../store'
+import { Button } from '../Button'
 import { CarPicture, Empty, Icon } from '../ui'
 import { problem, SignIn } from './Account'
 
@@ -29,7 +30,7 @@ export function Confirmed() {
       <h1>Booking confirmed</h1>
       <p>Thank you, {b.name.split(' ')[0]}. Your {car.name} is reserved.</p>
       <div className="summary"><CarPicture car={car} /><Facts b={b} /></div>
-      <a className="button" href={`#booking-${b.number}`}>View and track booking</a>
+      <Button href={`#booking-${b.number}`}>View and track booking</Button>
       <a className="plain" href="#home">Back to home</a>
     </section>
   )
@@ -51,7 +52,7 @@ function useBookings(title: string) {
   if (!user) return page(<div className="narrow"><SignIn title={title} /></div>)
   if (error) return page(<Empty icon="bookings" title="We could not load your bookings"><p>{error}</p></Empty>)
   if (!list) return page(<p className="wrap muted">Loading your bookings…</p>)
-  if (!list.length) return page(<Empty icon="bookings" title="No bookings yet"><p>Your bookings will appear here once you confirm one.</p><a className="button" href="#cars">Browse cars</a></Empty>)
+  if (!list.length) return page(<Empty icon="bookings" title="No bookings yet"><p>Your bookings will appear here once you confirm one.</p><Button href="#cars">Browse cars</Button></Empty>)
   return { list, setList, instead: undefined }
 }
 
@@ -68,7 +69,7 @@ export function Bookings() {
             <article className="summary" key={b.number}>
               <div className="mini"><CarPicture car={car} /><div><b>{car.name}</b><span>{status(b)}</span></div></div>
               <Facts b={b} />
-              <a className="button line" href={`#booking-${b.number}`}>View booking</a>
+              <Button line href={`#booking-${b.number}`}>View booking</Button>
             </article>
           )
         })}
@@ -83,7 +84,7 @@ export function BookingPage({ number }: { number: string }) {
   const { list, setList, instead } = useBookings('Sign in to see this booking')
   if (instead !== undefined) return instead
   const b = list.find((x) => x.number === number), car = b && findCar(b.carId)
-  if (!b || !car) return <Empty icon="bookings" title="We could not find that booking"><p>It may belong to another account.</p><a className="button" href="#bookings">My bookings</a></Empty>
+  if (!b || !car) return <Empty icon="bookings" title="We could not find that booking"><p>It may belong to another account.</p><Button href="#bookings">My bookings</Button></Empty>
   return (
     <div className="wrap">
       <a className="back" href="#bookings"><Icon name="back" />My bookings</a>
@@ -147,7 +148,7 @@ function Tracking({ b }: { b: Booking }) {
       </ol>
       <div className="notice sim">
         <p><b>Simulated tracking.</b> The stages follow the clock, because this portfolio project has no real cars to follow.</p>
-        <button className="button line" onClick={() => setPlaying(!playing)}>{playing ? 'Stop' : 'Play the event day'}</button>
+        <Button line onClick={() => setPlaying(!playing)}>{playing ? 'Stop' : 'Play the event day'}</Button>
       </div>
     </>
   )
@@ -164,9 +165,9 @@ function Cancel({ b, onChange }: { b: Booking; onChange: (b: Booking) => void })
       {error && <p className="error" role="alert">{error}</p>}
       {asking
         ? <div className="ask"><p>Cancel this booking?</p>
-            <button className="button" onClick={() => cancel(b.number).then(onChange, (e) => setError(problem(e)))}>Yes, cancel</button>
-            <button className="button line" onClick={() => setAsking(false)}>Keep it</button></div>
-        : <button className="button line" onClick={() => setAsking(true)}>Cancel booking</button>}
+            <Button onClick={() => cancel(b.number).then(onChange, (e) => setError(problem(e)))}>Yes, cancel</Button>
+            <Button line onClick={() => setAsking(false)}>Keep it</Button></div>
+        : <Button line onClick={() => setAsking(true)}>Cancel booking</Button>}
     </>
   )
 }

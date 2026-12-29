@@ -10,6 +10,7 @@ import driver from '../img/driver-door.jpg'
 import { DateField } from '../Calendar'
 import { go } from '../router'
 import { useStore } from '../store'
+import { Button } from '../Button'
 import { Icon, Rates } from '../ui'
 import { Faq, OfferCards } from './More'
 
@@ -31,7 +32,7 @@ function Search() {
           {pickupTimes.map((t) => <option key={t} value={t}>{clock(t)}</option>)}
         </select>
       </label>
-      <button className="button">Find a car</button>
+      <Button>Find a car</Button>
     </form>
   )
 }
@@ -59,8 +60,8 @@ function Fleet() {
           </div>
           <Rates car={car} />
           <div className="actions">
-            <button className="button" onClick={() => { update({ carId: car.id }); go('book-package') }}>Book the {car.name}</button>
-            <a className="button line" href={`#car-${car.id}`}>Photos and details</a>
+            <Button onClick={() => { update({ carId: car.id }); go('book-package') }}>Book the {car.name}</Button>
+            <Button line href={`#car-${car.id}`}>Photos and details</Button>
           </div>
         </div>
       </div>
@@ -120,7 +121,7 @@ function Estimate() {
             <div><dt>Service fee</dt><dd>{naira(q.fee)}</dd></div>
             <div className="total"><dt>Total</dt><dd>{naira(q.total)}</dd></div>
           </dl>
-          <button className="button" onClick={() => { update({ carId: car.id, occasion: occasionId, duration, extras: added }); go('book-date') }}>Choose a date</button>
+          <Button onClick={() => { update({ carId: car.id, occasion: occasionId, duration, extras: added }); go('book-date') }}>Choose a date</Button>
         </div>
       </div>
     </section>
@@ -181,7 +182,7 @@ export function Home() {
         <OfferCards />
       </section>
       <section className="wrap ask-first">
-        <div><h2>Before you book</h2><p>Short answers on drivers, cancelling and prices.</p><a className="button line" href="#help">See all questions</a></div>
+        <div><h2>Before you book</h2><p>Short answers on drivers, cancelling and prices.</p><Button line href="#help">See all questions</Button></div>
         <Faq count={4} />
       </section>
     </>

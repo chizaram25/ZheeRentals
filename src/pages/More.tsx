@@ -3,6 +3,7 @@ import { lagosToday, longDate } from '../../shared/dates.ts'
 import { offers } from '../../shared/catalog.ts'
 import { naira, SERVICE_FEE } from '../../shared/pricing.ts'
 import { findOccasion } from '../data'
+import { Button } from '../Button'
 import { Icon } from '../ui'
 
 export function OfferCards() {
@@ -59,7 +60,7 @@ export const Help = () => (
     <div className="panel">
       <h2>Contact</h2>
       <p>ZheeRentals is a made-up company for a portfolio project, so there is no phone line or inbox behind it.</p>
-      <a className="button line" href="#bookings">Go to my bookings</a>
+      <Button line href="#bookings">Go to my bookings</Button>
     </div>
   </div>
 )

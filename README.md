@@ -40,6 +40,7 @@ The server creates its own tables the first time it starts.
 - `shared/`: catalogue, price rule and booking checks, used by both the site and the server
 - `server/`: accounts, favourites, availability and bookings
 - `src/`: the site
+- `src/glass/`: the OneKit UI glass effect behind the buttons, loaded after the page
 
 **No double bookings.** Each booking stores the time it keeps the car off the road, including two hours to get it ready again. A Postgres exclusion constraint refuses two overlapping bookings of one car, even if two people confirm at the same moment.
 
