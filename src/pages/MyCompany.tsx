@@ -1,6 +1,6 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { readAccount, type Booking } from '../../shared/booking.ts'
-import { allChecked, checks, MAX_FEATURES, MAX_PHOTOS, readCompany, splitBookings, type Applicant, type CarInput, type CheckId, type CompanyInput, type Garage, type OwnCar, type OwnCompany, type Proof } from '../../shared/company.ts'
+import { allChecked, checks, MAX_FEATURES, MAX_PHOTOS, readCompany, readProof, splitBookings, type Applicant, type CarInput, type CheckId, type CompanyInput, type Garage, type OwnCar, type OwnCompany, type Proof } from '../../shared/company.ts'
 import { clock, lagosToday, longDate, shortDate } from '../../shared/dates.ts'
 import { naira } from '../../shared/pricing.ts'
 import { isPreview } from '../api/index.ts'
@@ -37,7 +37,7 @@ function useSending(work: () => Promise<void>) {
 
 const fresh = (city: typeof cities[number]): CompanyInput => ({ name: '', city: city.name, area: city.areas[0], phone: '', about: '' })
 
-function CompanyFields({ form, set, joined }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; joined?: boolean }) {
+function CompanyFields({ form, set, joined, children }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; joined?: boolean; children?: ReactNode }) {
   const areas = cities.find((c) => c.name === form.city)!.areas
   return (
     <div className="fields">
@@ -46,10 +46,28 @@ function CompanyFields({ form, set, joined }: { form: CompanyInput; set: (patch:
         {cities.map((c) => <option key={c.name}>{c.name}</option>)}</select>{joined && <small>Your cars can only be booked here.</small>}</label>
       <label>Where you keep your cars<select id="company-area" value={form.area} onChange={(e) => set({ area: e.target.value })}>{areas.map((a) => <option key={a}>{a}</option>)}</select></label>
       <label className="full">Company phone number<input id="company-phone" type="tel" autoComplete="tel" placeholder="0803 123 4567" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /><small>Shown to customers after they book one of your cars.</small></label>
+      {children}
       <label className="full">About your company<textarea id="company-about" rows={2} maxLength={120} placeholder="What you are known for, in one sentence" value={form.about} onChange={(e) => set({ about: e.target.value })} /><small>{form.about.length}/120</small></label>
     </div>
   )
 }
+
+/** What we need to know to check that a company is real. */
+function ProofFields({ form, set }: { form: Proof; set: (patch: Partial<Proof>) => void }) {
+  const field = (id: keyof Proof, name: string, help: string, placeholder = '') => (
+    <label className="full">{name}<input id={`proof-${id}`} value={form[id]} placeholder={placeholder} maxLength={200} onChange={(e) => set({ [id]: e.target.value })} /><small>{help}</small></label>
+  )
+  return (
+    <div className="fields">
+      {field('cac', 'CAC registration number', 'RC for a company, BN for a business name.', 'RC1234567')}
+      {field('legalName', 'Name on the CAC certificate', 'It can be different from the name customers see.')}
+      {field('address', 'Office address', 'Where we can visit you.')}
+      {field('contact', 'Who should we speak to?', 'The full name of the owner or a manager. They need an ID when we call.')}
+    </div>
+  )
+}
+
+const noProof: Proof = { cac: '', legalName: '', address: '', contact: '' }
 
 /** The details of a company, for someone who is signed in. */
 function CompanyForm({ start, joined, action, onDone }: { start: CompanyInput; joined?: boolean; action: string; onDone: (g: Garage) => void }) {
@@ -65,29 +83,38 @@ function CompanyForm({ start, joined, action, onDone }: { start: CompanyInput; j
   )
 }
 
-/** The login and the company in one go. */
-function Register({ form, set, onBusy }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; onBusy: (busy: boolean) => void }) {
-  const { signUp, saveCompany } = useStore()
-  const [login, setLogin] = useState({ name: '', email: '', password: '' })
+/** Everything a company sends to join, in one form. Without `signedIn` it also makes the account. */
+function Register({ form, set, onBusy, signedIn }: { form: CompanyInput; set: (patch: Partial<CompanyInput>) => void; onBusy: (busy: boolean) => void; signedIn?: boolean }) {
+  const { signUp, saveCompany, saveProof } = useStore()
+  const [login, setLogin] = useState({ email: '', password: '' })
+  const [proof, setProof] = useState(noProof)
   const { send, sending, setError, note } = useSending(async () => {
-    // Check everything first, so nobody ends up with a login but no company.
-    const wrong = [readCompany({ ...form }), readAccount(login)].find((x) => typeof x === 'string')
+    const account = { ...login, name: proof.contact }
+    // Check everything first, so nobody ends up with an account but no company.
+    const wrong = [readCompany({ ...form }), !signedIn && readAccount({ ...account, name: 'Checked below' }), readProof({ ...proof })].find((x) => typeof x === 'string')
     if (wrong) return setError(wrong as string)
     onBusy(true)
-    try { await signUp(login); await saveCompany(form) } finally { onBusy(false) }
+    try {
+      if (!signedIn) await signUp(account)
+      await saveCompany(form)
+      await saveProof(proof)
+    } finally { onBusy(false) }
   })
   return (
     <form className="company-form" onSubmit={send} onChange={() => setError('')} noValidate>
-      <CompanyFields form={form} set={set} />
-      <h2>Your login</h2>
-      <div className="fields">
-        <label className="full">Your full name<input id="account-name" autoComplete="name" value={login.name} onChange={(e) => setLogin({ ...login, name: e.target.value })} /></label>
-        <label>Email<input id="account-email" type="email" autoComplete="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} /></label>
-        <label>Password<input id="account-password" type="password" autoComplete="new-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} /><small>At least 8 characters</small></label>
-      </div>
+      <CompanyFields form={form} set={set}>
+        {!signedIn && <>
+          <label>Company email<input id="account-email" type="email" autoComplete="email" value={login.email} onChange={(e) => setLogin({ ...login, email: e.target.value })} /></label>
+          <label>Choose a password<input id="account-password" type="password" autoComplete="new-password" value={login.password} onChange={(e) => setLogin({ ...login, password: e.target.value })} /><small>At least 8 characters</small></label>
+        </>}
+      </CompanyFields>
+      <h2>Verify your company</h2>
+      <p className="muted">Only the ZheeRentals team sees this. We check it before customers can see your cars.</p>
+      <ProofFields form={proof} set={(patch) => setProof({ ...proof, ...patch })} />
+      <p className="notice"><b>Never send your NIN, BVN or bank PIN.</b> We do not ask for them.</p>
       <PreviewNote />
       {note}
-      <Button wide disabled={sending}>{sending ? 'One moment…' : 'Register and open my dashboard'}</Button>
+      <Button wide disabled={sending}>{sending ? 'One moment…' : 'Register my company'}</Button>
     </form>
   )
 }
@@ -98,6 +125,10 @@ export function Join({ start }: { start: 'in' | 'up' }) {
   const [up, setUp] = useState(start === 'up')
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState(() => fresh(city))
+  // While the form is being sent the account appears, and the form must stay as it is.
+  const before = useRef(false)
+  if (!busy) before.current = !!user
+  const signedIn = before.current
   useEffect(() => { if (company && !busy) go('my-company') }, [company, busy])
   if (user === undefined || company && !busy) return null
   return (
@@ -105,11 +136,11 @@ export function Join({ start }: { start: 'in' | 'up' }) {
       <div>
         <a className="back" href="#welcome"><Icon name="back" />Start page</a>
         <div className="panel">
-          {user && !busy ? (
+          {signedIn ? (
             <>
               <h1>Add your company</h1>
-              <p className="muted">You are signed in as {user.email}. This becomes the login for your company's dashboard.</p>
-              <CompanyForm start={form} action="Open my dashboard" onDone={() => go('my-company')} />
+              <p className="muted">You are signed in as {user?.email}. This becomes the login for your company's dashboard.</p>
+              <Register signedIn form={form} set={(patch) => setForm({ ...form, ...patch })} onBusy={setBusy} />
               <div className="manage"><button onClick={() => { signOut() }}>Use a different account</button></div>
             </>
           ) : (
@@ -193,14 +224,11 @@ function Overview({ cars, bookings }: { cars: OwnCar[]; bookings: Booking[] }) {
   )
 }
 
-/** What we need to know to check that a company is real. */
+/** Where a company sends or changes what we check. */
 function Verify({ company }: { company: OwnCompany }) {
   const { saveProof } = useStore()
   const [form, setForm] = useState<Proof>(company.proof)
   const { send, sending, setError, note } = useSending(async () => { await saveProof(form); go('my-company') })
-  const field = (id: keyof Proof, name: string, help: string, placeholder = '') => (
-    <label className="full">{name}<input id={`proof-${id}`} value={form[id]} placeholder={placeholder} maxLength={200} onChange={(e) => setForm({ ...form, [id]: e.target.value })} /><small>{help}</small></label>
-  )
   return (
     <div className="wrap join">
       <div>
@@ -208,12 +236,7 @@ function Verify({ company }: { company: OwnCompany }) {
         <form className="panel company-form" onSubmit={send} onChange={() => setError('')} noValidate>
           <h1>Verify your company</h1>
           <p className="muted">Only the ZheeRentals team sees this.</p>
-          <div className="fields">
-            {field('cac', 'CAC registration number', 'RC for a company, BN for a business name.', 'RC1234567')}
-            {field('legalName', 'Name on the CAC certificate', 'It can be different from the name customers see.')}
-            {field('address', 'Office address', 'Where we can visit you.')}
-            {field('contact', 'Who should we speak to?', 'The owner or a manager. They need an ID when we call.')}
-          </div>
+          <ProofFields form={form} set={(patch) => setForm({ ...form, ...patch })} />
           {company.status === 'live' && !isPreview && <p className="notice">If you change this, your cars are hidden until we have checked it again.</p>}
           {note}
           <Button wide disabled={sending}>{sending ? 'One moment…' : 'Send for checking'}</Button>
