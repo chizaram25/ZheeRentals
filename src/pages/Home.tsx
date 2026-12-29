@@ -75,7 +75,7 @@ function Estimate() {
   const [occasionId, setOccasionId] = useState<OccasionId>('wedding')
   const [carId, setCarId] = useState(cars[0].id)
   const [duration, setDuration] = useState<DurationId>('6h')
-  const [added, setAdded] = useState<ExtraId[]>(['decorations'])
+  const [added, setAdded] = useState<ExtraId[]>([])
   const choices = cars.filter((c) => c.occasions.includes(occasionId))
   const car = choices.find((c) => c.id === carId) ?? choices[0]
   const q = quote(car, findOccasion(occasionId)!, duration, added)
