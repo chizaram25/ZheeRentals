@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { Car } from './data'
 import { durations } from '../shared/catalog.ts'
 import { naira } from '../shared/pricing.ts'
-import { Button, Glass } from './Button'
+import { Button } from './Button'
 import { useStore } from './store'
 
 const paths = {
@@ -40,15 +40,15 @@ export const Logo = () => (
 )
 
 export const CarPicture = ({ car }: { car: Car }) => (
-  <div className="picture"><img src={car.photos[0].src} alt={car.photos[0].alt} /></div>
+  <div className="picture"><img loading="lazy" src={car.photos[0].src} alt={car.photos[0].alt} /></div>
 )
 
 export function Heart({ car }: { car: Car }) {
   const { favourites, toggleFavourite } = useStore()
   const on = favourites.includes(car.id)
   return (
-    <button data-glass-host="" className="heart" aria-pressed={on} aria-label={`Save ${car.name} to favourites`} onClick={() => toggleFavourite(car.id)}>
-      <Glass /><Icon name="heart" filled={on} />
+    <button className="heart" aria-pressed={on} aria-label={`Save ${car.name} to favourites`} onClick={() => toggleFavourite(car.id)}>
+      <Icon name="heart" filled={on} />
     </button>
   )
 }

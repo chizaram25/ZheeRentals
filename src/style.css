@@ -2,7 +2,7 @@
   color-scheme: light;
   --bg: #f7f3ea; --panel: #fffefa; --tint: #ece5d6; --ink: #1f1715; --muted: #655a54; --line: #ddd4c3; --edge-line: #a99c8a;
   --red: #c1121f; --red-deep: #960b16; --blush: #fdeeea;
-  --radius: 4px; --ring: var(--ink);
+  --radius: 4px;
   /* Type: Red Hat Display for headings and prices, Red Hat Text for everything else */
   --display: 'Red Hat Display Variable', 'Red Hat Text Variable', Arial, sans-serif;
   --text: 'Red Hat Text Variable', Arial, sans-serif;
@@ -38,12 +38,14 @@ h3 a { text-decoration: none; }
 
 /* Header, menu, footer */
 /* Frosted glass, for things that float over the page */
-.glass, .heart, .occasions span { background: #fffdf899; border: 1px solid #ffffffa6; -webkit-backdrop-filter: blur(20px) saturate(1.7); backdrop-filter: blur(20px) saturate(1.7); }
+.glass, .occasions span { background: #fffdf8a6; border: 1px solid #ffffffa6; -webkit-backdrop-filter: blur(12px) saturate(1.6); backdrop-filter: blur(12px) saturate(1.6); }
+/* One on every car card, so no blur: it would slow scrolling */
+.heart { background: linear-gradient(#fffdf8b3, #fffdf8e0); border: 1px solid #ffffffd9; }
 @media (prefers-reduced-transparency: reduce) { .glass, .heart, .occasions span { background: var(--panel); } }
 header { position: sticky; top: 0; z-index: 5; border-width: 0 0 1px; padding: 0 28px; height: 72px; display: flex; align-items: center; gap: 36px; }
 header a, footer a { text-decoration: none; }
 .logo { display: block; color: var(--ink); }
-.logo svg { display: block; width: 188px; height: auto; }
+.logo svg { display: block; width: 188px; max-width: 100%; height: auto; }
 header nav { display: flex; gap: 4px; }
 header nav a { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 72px; font-size: var(--sm); font-weight: 500; }
 header nav a:hover { color: var(--red); }
@@ -62,10 +64,11 @@ footer .logo + p { padding-top: 10px; max-width: 26ch; }
 .small { grid-column: 1 / -1; padding-top: 18px; border-top: 1px solid #cfc4b0; color: var(--muted); font-size: var(--sm); }
 
 /* Buttons and inputs */
-.button { position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 1px solid #ffffff59; border-radius: 14px; background: var(--red); box-shadow: inset 0 1px #ffffff59, 0 6px 16px #7a0c1433; color: #fff; font-family: inherit; font-size: var(--base); font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
-.button:hover { background: var(--red-deep); }
-.button.line { border-color: #d9cdb8; background: #f6efe2; box-shadow: inset 0 1px #fff, 0 4px 12px #3a241a1f; color: var(--ink); }
-.button.line:hover { background: #ece2cf; }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding: 0 26px; border: 1px solid #d9737b; border-radius: 14px; background: linear-gradient(#a50f1a, #c1121f 85%); box-shadow: inset 0 0 7px 1px #6d081099, inset 0 1px #ffffff40, inset -1px -1px 1px #ffffff40, 0 5px 12px #3a241a24; color: #fff; font-family: inherit; font-size: var(--base); font-weight: 600; line-height: 1.2; text-decoration: none; cursor: pointer; }
+.button:hover { background: linear-gradient(#8a0b15, #a80f1b 85%); }
+.button:active { transform: scale(.98); }
+.button.line { border-color: #fff; background: linear-gradient(#ddd6ca, #f4ecde 85%); box-shadow: inset 0 0 7px 1px #8a7f7038, inset 0 1px #ffffff80, 0 0 0 1px #cfc4b066, 0 5px 12px #3a241a1c; color: var(--ink); }
+.button.line:hover { background: linear-gradient(#cfc6b6, #e9dfcc 85%); }
 .button.wide { width: 100%; }
 label { font-size: var(--sm); font-weight: 600; }
 .field { position: relative; }
@@ -164,7 +167,7 @@ main > .wrap > .head h2, .band h2, .day h2, .ask-first h2 { font-size: var(--tit
 .card .body { padding: 16px; display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; }
 .picture { position: relative; aspect-ratio: 16/10; background: var(--panel); overflow: hidden; display: grid; place-items: center; }
 .picture img { width: 100%; height: 100%; object-fit: cover; }
-.heart { isolation: isolate; position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
+.heart { position: absolute; top: 10px; right: 10px; width: 44px; height: 44px; border-radius: 50%; color: var(--ink); display: grid; place-items: center; cursor: pointer; }
 .heart[aria-pressed=true] { color: var(--red); }
 .facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: var(--sm); }
 .facts .icon:not(:first-child) { margin-left: 10px; }

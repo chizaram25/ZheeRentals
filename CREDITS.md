@@ -30,4 +30,4 @@ Every photo is from Pexels, cropped:
 
 ## Glass buttons
 
-The glass effect on the buttons is from [OneKit UI](https://onekitui.com) (MIT licence). Its files are in `src/glass/`, with the licence in `src/glass/LICENSE.txt`. Only the import paths were changed.
+The look of the buttons is based on [OneKit UI](https://onekitui.com)'s glass button, redrawn in CSS.

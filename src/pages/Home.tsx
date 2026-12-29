@@ -51,7 +51,7 @@ function Fleet() {
         ))}
       </div>
       <div className="fleet-car" aria-live="polite">
-        <img src={car.photos[0].src} alt={car.photos[0].alt} />
+        <img loading="lazy" src={car.photos[0].src} alt={car.photos[0].alt} />
         <div className="fleet-about">
           <div>
             <h3>{car.name}</h3>
@@ -160,7 +160,7 @@ export function Home() {
             const offer = offerFor(o.id, lagosToday())
             return (
               <a key={o.id} href={`#cars-${o.id}`}>
-                <img src={o.image} alt="" />
+                <img loading="lazy" src={o.image} alt="" />
                 {offer && <em>{offer.percent}% off</em>}
                 <span><b>{o.name}</b>{cars.filter((c) => c.occasions.includes(o.id)).length} cars</span>
               </a>
@@ -170,7 +170,7 @@ export function Home() {
       </section>
       <Estimate />
       <section className="wrap day">
-        <img src={driver} alt="A driver getting out of a black Mercedes outside an office building" />
+        <img loading="lazy" src={driver} alt="A driver getting out of a black Mercedes outside an office building" />
         <div>
           <h2>What happens on the day</h2>
           <ol>{day.map(([when, what]) => <li key={when}><b>{when}</b><span>{what}</span></li>)}</ol>
