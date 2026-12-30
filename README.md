@@ -36,6 +36,8 @@ To run it as one app: `npm run build`, then `npm start`.
 
 The server creates its own tables the first time it starts, fills them with the samples and prices in `samples/`, and adds new tables after an update. On Render it refuses to start without `DATABASE_URL`, because Render wipes its own disk on every deploy. To check which database a site is using, open `/api/health`: it should say `"database":"postgres"`.
 
+**On Vercel.** Vercel only hosts the pages. `vercel.json` passes everything under `/api` on to the Render server, so accounts and bookings are the same on both addresses. Deploy both after a change: an older server cannot always serve newer pages. If the Render address changes, change it in `vercel.json` too.
+
 To approve rental companies, first create an account on the site with your email. Then set `OWNER_EMAIL` to that email on Render. Your profile page then shows **Approve companies**. Create the account first: emails are not confirmed, so anyone could sign up with an address that is still free.
 
 ## How it works

@@ -14,7 +14,9 @@ async function call(method: string, path: string, body?: unknown) {
     throw new ApiError(0, 'We could not reach the server. Check your connection and try again.')
   }
   const data = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, data?.message ?? 'Something went wrong. Please try again.')
+  if (!res.ok) throw new ApiError(res.status, data?.message ?? 'The site could not reach its server. Please try again in a minute.')
+  // A page instead of data means the site is not connected to its server.
+  if (data === null) throw new ApiError(502, 'The site could not reach its server. Please try again in a minute.')
   return data
 }
 
