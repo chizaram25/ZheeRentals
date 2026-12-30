@@ -6,6 +6,7 @@ async function call(method: string, path: string, body?: unknown) {
   try {
     res = await fetch(`/api${path}`, {
       method,
+      keepalive: path === '/draft', // so the last change still arrives when the page is closed
       headers: method === 'GET' ? undefined : { 'content-type': 'application/json' },
       body: method === 'GET' ? undefined : JSON.stringify(body ?? {}),
     })
@@ -26,6 +27,7 @@ export const serverApi: Api = {
   changePassword: (current, next) => call('PUT', '/me/password', { current, next }),
   deleteAccount: (password) => call('POST', '/me/delete', { password }),
   setFavourite: (id, on) => call('PUT', `/favourites/${id}`, { on }),
+  saveDraft: (draft) => call('PUT', '/draft', draft),
   busy: ({ date, time, duration }) => call('GET', `/busy?${new URLSearchParams({ date, time, duration })}`),
   bookings: () => call('GET', '/bookings'),
   book: (input) => call('POST', '/bookings', input),

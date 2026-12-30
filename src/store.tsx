@@ -1,18 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { CarInput, CompanyInput, OwnCar, Proof } from '../shared/company.ts'
-import { validPhone, type Booking, type BookingInput, type User } from '../shared/booking.ts'
+import { readDraft, validPhone, type Booking, type BookingInput, type Draft, type User } from '../shared/booking.ts'
 import { firstDate, lastDate } from '../shared/dates.ts'
 import { api, ApiError, nobody, type Profile } from './api/index.ts'
 import { quote } from '../shared/pricing.ts'
-import { areas, cities, cityOf, companyOf, findCar, findOccasion, showJoined, type OccasionId } from './data'
-
-/** A booking being filled in. The car and occasion may still be missing. */
-export type Draft = Omit<BookingInput, 'carId' | 'occasion'> & { carId: string | null; occasion: OccasionId | null }
-
-export const emptyDraft: Draft = {
-  carId: null, occasion: null, date: '', time: '18:00', duration: '6h', extras: [],
-  name: '', phone: '', area: areas[0], address: '', requests: '', payment: 'card',
-}
+import { cities, cityOf, companyOf, findCar, findOccasion, showCatalog } from './data'
 
 export const bookingSteps = [
   { route: 'book-package', name: 'Occasion' },
@@ -36,46 +28,57 @@ export function missingStep(d: Draft, route: string): string | null {
   return null
 }
 
-/** What this browser remembers: the unfinished booking, and hearts tapped before signing in. */
-interface Saved { draft: Draft; favourites: string[] }
-const KEY = 'zheerentals-v1'
-
-function load(): Saved {
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) ?? 'null')
-    const draft: Draft = { ...emptyDraft, ...saved?.draft }
-    if (!areas.includes(draft.area)) draft.area = areas[0]
-    const car = findCar(draft.carId)
-    if (car && companyOf(car).city !== cityOf(draft.area).name) draft.carId = null
-    return { draft, favourites: saved?.favourites ?? [] }
-  } catch {
-    return { draft: emptyDraft, favourites: [] }
-  }
+/** Picks a saved booking up again. A car that has gone, or is in another city by now, is left out. */
+function resume({ user, draft: saved }: Profile): Draft {
+  const draft = readDraft({ ...saved }), car = findCar(draft.carId)
+  if (!car || companyOf(car).city !== cityOf(draft.area).name) draft.carId = null
+  return { ...draft, name: draft.name || (user?.name ?? '') }
 }
 
 function useStoreValue() {
-  const [{ draft, favourites: guest }, setSaved] = useState(load)
+  const [draft, setDraft] = useState(() => readDraft({}))
   /** undefined while we are still finding out who is signed in. */
   const [profile, setProfile] = useState<Profile>()
   const [confirmed, setConfirmed] = useState<Booking | null>(null)
-  /** False until we know which companies have joined. The samples show meanwhile. */
+  /** False until the companies, cars and prices have arrived. */
   const [ready, setReady] = useState(false)
+  const [failed, setFailed] = useState(false)
   const [, redraw] = useState(0)
   const user: User | null | undefined = profile?.user
-  const favourites = user ? profile!.favourites : guest
+  const favourites = profile?.favourites ?? []
 
   /** Fetches the companies and cars again, after something about them has changed. */
-  const refresh = () => api.catalog().then((c) => { showJoined(c); redraw((n) => n + 1) }, () => { /* the samples still work */ })
+  const refresh = () => api.catalog().then((c) => { showCatalog(c); redraw((n) => n + 1) }, () => { /* keep showing the last ones */ })
 
+  async function start() {
+    setFailed(false)
+    try {
+      const [all, who] = await Promise.all([api.catalog(), api.me()])
+      showCatalog(all)
+      enter(who)
+      setReady(true)
+    } catch { setFailed(true) }
+  }
   useEffect(() => {
-    refresh().finally(() => setReady(true))
-    api.me().then(setProfile, () => setProfile(nobody))
+    start()
+    try { localStorage.removeItem('zheerentals-v1') } catch { /* older versions kept the draft here */ }
   }, [])
-  useEffect(() => {
-    try { localStorage.setItem(KEY, JSON.stringify({ draft, favourites: guest })) } catch { /* private browsing: keep going in memory */ }
-  }, [draft, guest])
 
-  const update = (patch: Partial<Draft>) => setSaved((s) => ({ ...s, draft: { ...s.draft, ...patch } }))
+  // Saves the draft to the account shortly after each change, one save at a time.
+  const kept = useRef(draft), saving = useRef(Promise.resolve())
+  useEffect(() => {
+    if (!user || kept.current === draft) return
+    const save = () => {
+      if (kept.current === draft) return
+      kept.current = draft
+      saving.current = saving.current.then(() => api.saveDraft(draft)).catch(() => { /* the next change tries again */ })
+    }
+    const timer = setTimeout(save, 600)
+    addEventListener('pagehide', save)
+    return () => { clearTimeout(timer); removeEventListener('pagehide', save) }
+  }, [draft, user])
+
+  const update = (patch: Partial<Draft>) => setDraft((d) => ({ ...d, ...patch }))
 
   /** Another city means another address and another car, so the old ones go. */
   const moveTo = (name: string): Partial<Draft> =>
@@ -84,13 +87,10 @@ function useStoreValue() {
   /** A car only serves its own company's city, so choosing one also settles the city. */
   const chooseCar = (id: string, more: Partial<Draft> = {}) => update({ ...moveTo(companyOf(findCar(id)!).city), ...more, carId: id })
 
-  /** Moves hearts tapped before signing in to the account. */
-  async function enter(next: Profile) {
-    const extra = guest.filter((id) => !next.favourites.includes(id))
-    const kept = await Promise.allSettled(extra.map((id) => api.setFavourite(id, true)))
-    const added = extra.filter((_, i) => kept[i].status === 'fulfilled')
-    setProfile({ ...next, favourites: [...next.favourites, ...added] })
-    setSaved((s) => ({ favourites: [], draft: { ...s.draft, name: s.draft.name || next.user!.name } }))
+  /** Shows an account, with the booking it had started. */
+  function enter(next: Profile) {
+    setProfile(next)
+    setDraft(kept.current = resume(next))
   }
 
   /** Forgets the account when the server says the visit has expired. */
@@ -106,11 +106,11 @@ function useStoreValue() {
   function forget() {
     setProfile(nobody)
     setConfirmed(null)
-    setSaved({ draft: emptyDraft, favourites: [] })
+    setDraft(readDraft({}))
   }
 
   return {
-    ready, refresh, company: profile?.company ?? null, owner: profile?.owner ?? false,
+    ready, failed, start, refresh, company: profile?.company ?? null, owner: profile?.owner ?? false,
     draft, update, setCity, chooseCar, city: cityOf(draft.area), user, favourites, confirmed,
     signUp: async (input: Parameters<typeof api.signUp>[0]) => enter(await api.signUp(input)),
     signIn: async (input: Parameters<typeof api.signIn>[0]) => enter(await api.signIn(input)),
@@ -127,7 +127,6 @@ function useStoreValue() {
     toggleFavourite: (id: string) => {
       const on = !favourites.includes(id)
       const flip = (list: string[], add: boolean) => (add ? [...list, id] : list.filter((f) => f !== id))
-      if (!user) return setSaved((s) => ({ ...s, favourites: flip(s.favourites, on) }))
       const show = (add: boolean) => setProfile((p) => p && { ...p, favourites: flip(p.favourites, add) })
       show(on)
       guarded(api.setFavourite(id, on)).catch(() => show(!on))
@@ -143,7 +142,7 @@ function useStoreValue() {
       }
       // Keep contact details for the next booking, clear the rest.
       const { name, phone, area, address } = draft
-      setSaved((s) => ({ ...s, draft: { ...emptyDraft, name, phone, area, address } }))
+      setDraft(readDraft({ name, phone, area, address }))
     },
     loadBookings: () => guarded(api.bookings()),
     cancel: (number: string) => guarded(api.cancel(number)),

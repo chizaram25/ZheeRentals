@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { companyOf, type Car } from './data'
-import { durations } from '../shared/catalog.ts'
+import { durations, findDuration } from '../shared/catalog.ts'
 import { naira } from '../shared/pricing.ts'
 import { Button } from './Button'
 import { useStore } from './store'
@@ -83,7 +83,7 @@ export const CarCard = ({ car, booked, owner }: { car: Car; booked?: boolean; ow
       <p className="facts"><Icon name="seats" />{car.seats} seats <Icon name="driver" />With driver</p>
       {owner ? <p className="owner"><a href={`#company-${car.company}`}>{companyOf(car).name}</a>, {companyOf(car).city}</p> : <p className="blurb">{car.blurb}</p>}
       <div className="foot">
-        <p className="price"><b>{naira(car.dayRate)}</b> a day<small>{naira(car.dayRate / 2)} for 3 hours</small></p>
+        <p className="price"><b>{naira(car.dayRate)}</b> a day<small>{naira(Math.round(car.dayRate * findDuration('3h').share))} for 3 hours</small></p>
         <Button line href={`#car-${car.id}`}>View car</Button>
       </div>
     </div>

@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { areas, cars, carsOf, cities, companies, findCar, findOccasion } from '../shared/catalog.ts'
+import { cars, companies, lists } from '../samples/data.ts'
+import { areas, carsOf, cities, findOccasion, setLists } from '../shared/catalog.ts'
 import { quote } from '../shared/pricing.ts'
 import { addDays, clock, firstDate, lagosToday, pickupTimes, toKey } from '../shared/dates.ts'
-import { canCancel, clashes, type Booking } from '../shared/booking.ts'
+import { canCancel, clashes, readDraft, type Booking } from '../shared/booking.ts'
 import abuja from './map/areas/abuja.json'
 import lagos from './map/areas/lagos.json'
 import portHarcourt from './map/areas/port-harcourt.json'
 import { readCar, readCompany, readProof } from '../shared/company.ts'
 import { track } from '../shared/tracking.ts'
-import { missingStep, emptyDraft } from './store'
+import { showCatalog } from './data'
+import { missingStep } from './store'
 
-const sClass = findCar('s-class')!
+setLists(lists)
+showCatalog({ ...lists, companies, cars: cars.map((c) => ({ ...c, photos: [] })) })
+const emptyDraft = readDraft({})
+const sClass = cars.find((c) => c.id === 's-class')!
 const wedding = findOccasion('wedding')!
 
 describe('quote', () => {

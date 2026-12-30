@@ -1,10 +1,9 @@
-import type { Booking, BookingInput, Slot, User } from '../../shared/booking.ts'
-import type { Company } from '../../shared/catalog.ts'
-import type { Applicant, CarInput, CheckId, CompanyInput, Garage, ListedCar, OwnCar, OwnCompany, Proof } from '../../shared/company.ts'
+import type { Booking, BookingInput, Draft, Slot, User } from '../../shared/booking.ts'
+import type { Applicant, CarInput, Catalog, CheckId, CompanyInput, Garage, OwnCar, OwnCompany, Proof } from '../../shared/company.ts'
 
-/** `company` is the name of the rental company the person runs, if any. `owner` may approve companies. */
-export interface Profile { user: User | null; favourites: string[]; company: string | null; owner: boolean }
-export const nobody: Profile = { user: null, favourites: [], company: null, owner: false }
+/** `draft` is the booking they have started. `company` is the name of the rental company the person runs, if any. `owner` may approve companies. */
+export interface Profile { user: User | null; favourites: string[]; company: string | null; owner: boolean; draft: Draft | null }
+export const nobody: Profile = { user: null, favourites: [], company: null, owner: false, draft: null }
 
 export interface Api {
   me(): Promise<Profile>
@@ -15,13 +14,14 @@ export interface Api {
   changePassword(current: string, next: string): Promise<void>
   deleteAccount(password: string): Promise<void>
   setFavourite(carId: string, on: boolean): Promise<void>
+  saveDraft(draft: Draft): Promise<void>
   busy(slot: Slot): Promise<string[]>
   bookings(): Promise<Booking[]>
   /** `seen` is the total the visitor agreed to. */
   book(input: BookingInput & { seen: number }): Promise<Booking>
   cancel(number: string): Promise<Booking>
-  /** Companies that joined, and their cars. */
-  catalog(): Promise<{ companies: Company[]; cars: ListedCar[] }>
+  /** Every company and car, with the cities, prices and offers. */
+  catalog(): Promise<Catalog>
   garage(): Promise<Garage>
   saveCompany(input: CompanyInput): Promise<Garage>
   /** Adds a car, or changes the one with this id. */

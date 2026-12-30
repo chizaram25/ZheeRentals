@@ -4,7 +4,7 @@ import { offerFor } from '../../shared/catalog.ts'
 import { clock, firstDate, lagosToday, lastDate, pickupTimes } from '../../shared/dates.ts'
 import { naira, quote } from '../../shared/pricing.ts'
 import { DRIVE_MINUTES } from '../../shared/tracking.ts'
-import { cars, cities, companies, companyOf, durations, extras, findOccasion, occasions, type DurationId, type ExtraId, type OccasionId } from '../data'
+import { cars, cities, companies, companyOf, durations, extras, findDuration, findOccasion, occasions, type DurationId, type ExtraId, type OccasionId } from '../data'
 import driver from '../img/driver-door.jpg'
 import { CityField } from '../CityField'
 import { CityTabs, CompanyList } from '../Companies'
@@ -41,11 +41,12 @@ function Search() {
 function Estimate() {
   const { chooseCar, city } = useStore()
   const [occasionId, setOccasionId] = useState<OccasionId>('wedding')
-  const [carId, setCarId] = useState(cars[0].id)
+  const [carId, setCarId] = useState('')
   const [duration, setDuration] = useState<DurationId>('6h')
   const [added, setAdded] = useState<ExtraId[]>([])
   const choices = cars.filter((c) => companyOf(c).city === city.name && c.occasions.includes(occasionId))
   const car = choices.find((c) => c.id === carId) ?? choices[0]
+  if (!car) return null
   const q = quote(car, findOccasion(occasionId)!, duration, added)
   return (
     <section className="band">
@@ -120,7 +121,7 @@ export function Home() {
       </section>
       <dl className="wrap promise">
         <div><dt>In {cities.length} cities</dt><dd>{companies.length} rental companies</dd></div>
-        <div><dt>{cars.length} cars, 3 hours from</dt><dd>{naira(cheapest / 2)}</dd></div>
+        {cars.length > 0 && <div><dt>{cars.length} cars, 3 hours from</dt><dd>{naira(Math.round(cheapest * findDuration('3h').share))}</dd></div>}
         <div><dt>Free to cancel, until</dt><dd>{FREE_CANCEL_HOURS} hours before</dd></div>
         <div><dt>Driver</dt><dd>Always included</dd></div>
       </dl>

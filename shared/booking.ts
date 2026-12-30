@@ -1,4 +1,4 @@
-import { cityOf, extras, findDuration, findOccasion, type DurationId, type ExtraId, type OccasionId, type Offered } from './catalog.ts'
+import { areas, cityOf, extras, findDuration, findOccasion, type DurationId, type ExtraId, type OccasionId, type Offered } from './catalog.ts'
 import { firstDate, hoursFrom, lastDate, pickupAt, pickupTimes } from './dates.ts'
 import { quote } from './pricing.ts'
 
@@ -19,6 +19,9 @@ export interface BookingInput extends Slot {
   requests: string
   payment: 'card' | 'bank' | 'cash'
 }
+
+/** A booking being filled in. The car and occasion may still be missing. */
+export type Draft = Omit<BookingInput, 'carId' | 'occasion'> & { carId: string | null; occasion: OccasionId | null }
 
 export interface Booking extends BookingInput {
   number: string
@@ -59,6 +62,19 @@ export function readSlot(raw: Record<string, unknown>): Slot | string {
   if (!pickupTimes.includes(time)) return 'Choose a pickup time from the list.'
   if (!findDuration(duration)) return 'Choose how long you need the car.'
   return { date, time, duration }
+}
+
+/** Tidies an unfinished booking. Anything missing or unknown goes back to how the form starts, so `{}` gives an empty one. */
+export function readDraft(raw: Record<string, unknown>): Draft {
+  const date = text(raw.date, 10), time = text(raw.time, 5), duration = text(raw.duration, 5) as DurationId, area = text(raw.area, 40)
+  const wanted = Array.isArray(raw.extras) ? raw.extras : []
+  return {
+    carId: text(raw.carId, 80) || null, occasion: findOccasion(text(raw.occasion, 40))?.id ?? null,
+    date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '', time: pickupTimes.includes(time) ? time : '18:00', duration: findDuration(duration) ? duration : '6h',
+    extras: extras.filter((x) => wanted.includes(x.id)).map((x) => x.id),
+    name: text(raw.name, 100), phone: text(raw.phone, 30), area: areas.includes(area) ? area : areas[0], address: text(raw.address, 200), requests: text(raw.requests, 200),
+    payment: raw.payment === 'bank' || raw.payment === 'cash' ? raw.payment : 'card',
+  }
 }
 
 /** Checks a request to book the car in `offered` and works out its price. Returns a message when something is wrong. */

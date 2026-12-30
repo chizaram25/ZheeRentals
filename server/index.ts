@@ -4,6 +4,9 @@ import { serveStatic } from '@hono/node-server/serve-static'
 import { createApp } from './app.ts'
 import { openDb } from './db.ts'
 
+// Render wipes its own disk on every deploy, so nothing may be kept there.
+if (process.env.RENDER && !process.env.DATABASE_URL) throw new Error('Set DATABASE_URL to your Neon connection string in the Render settings, so accounts and bookings are kept.')
+
 const folder = process.env.DATA_DIR ?? '.data/db'
 if (!process.env.DATABASE_URL) mkdirSync(folder, { recursive: true })
 

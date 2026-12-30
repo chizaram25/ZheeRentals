@@ -1,7 +1,9 @@
+import { readFile } from 'node:fs/promises'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { addDays, firstDate, fromKey, toKey } from '../shared/dates.ts'
 import { createApp } from './app.ts'
 import { openDb, type Db } from './db.ts'
+import { seed } from './seed.ts'
 
 let db: Db
 let app: ReturnType<typeof createApp>
@@ -57,6 +59,14 @@ describe('accounts', () => {
     const { email } = await member(), call = browser()
     for (let i = 0; i < 8; i++) await call('POST', '/login', { email, password: 'nope nope' })
     expect((await call('POST', '/login', { email, password: 'long enough' })).status).toBe(429)
+  })
+  it('keeps counting wrong tries after a restart', async () => {
+    const { email } = await member(), call = browser()
+    for (let i = 0; i < 8; i++) await call('POST', '/login', { email, password: 'nope nope' })
+    const res = await createApp(db, { secure: false }).request('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'long enough' }) })
+    expect(res.status).toBe(429)
+    await db.query(`UPDATE login_tries SET until = now() - interval '1 minute' WHERE email = $1`, [email])
+    expect((await call('POST', '/login', { email, password: 'long enough' })).status).toBe(200)
   })
   it('renames, changes the password and signs out other devices', async () => {
     const { call, email } = await member(), phone = browser()
@@ -144,6 +154,46 @@ it('saves favourites to the account', async () => {
   await call('PUT', '/favourites/a8', { on: true })
   await call('PUT', '/favourites/a8', { on: false })
   expect((await call('GET', '/me')).data.favourites).toEqual(['ghost'])
+})
+
+describe('unfinished bookings', () => {
+  it('follow the account to another device, tidied', async () => {
+    const { call, email } = await member(), phone = browser()
+    expect((await browser()('PUT', '/draft', {})).status).toBe(401)
+    expect((await call('GET', '/me')).data.draft).toBeNull()
+    await call('PUT', '/draft', { carId: 'ghost', occasion: 'wedding', date: day(4), time: '09:00', extras: ['carpet', 'nonsense'], area: 'Mars', isAdmin: true })
+    const { draft } = (await phone('POST', '/login', { email, password: 'long enough' })).data
+    expect(draft).toMatchObject({ carId: 'ghost', occasion: 'wedding', date: day(4), time: '09:00', duration: '6h', extras: ['carpet'], area: 'Victoria Island' })
+    expect(draft).not.toHaveProperty('isAdmin')
+  })
+})
+
+describe('what the site opens with', () => {
+  const catalog = async () => (await browser()('GET', '/catalog')).data
+  it('comes from the database, photos included', async () => {
+    const all = await catalog()
+    expect([all.cities.length, all.occasions.length, all.durations.length, all.extras.length, all.offers.length, all.serviceFee]).toEqual([3, 4, 4, 4, 2, 20000])
+    expect(all.companies.filter((c: any) => !c.checked).map((c: any) => c.id)).toEqual(['tidewater', 'palmview', 'motorcade', 'zuma', 'savannah', 'creekside', 'rivergate'])
+    const ghost = all.cars.find((c: any) => c.id === 'ghost')
+    expect(ghost.photos.map((p: any) => p.alt)).toEqual(['White Rolls-Royce Ghost between brick buildings', 'The front half of the Ghost from the side'])
+    const photo = await app.request(ghost.photos[0].src)
+    expect([photo.status, (await photo.arrayBuffer()).byteLength]).toEqual([200, (await readFile('samples/photos/ghost-alley.jpg')).length])
+  })
+  it('prices bookings from the database as it is now', async () => {
+    const { call } = await member()
+    await db.query(`UPDATE extras SET price = 1000 WHERE id = 'champagne'`)
+    await db.query(`UPDATE cars SET day_rate = 100000 WHERE id = 'range-rover'`)
+    const { data } = await call('POST', '/bookings', booking({ carId: 'range-rover', date: day(12), duration: 'day' }))
+    expect(data.total).toBe(100000 * 0.8 + 1000 + 20000)
+    await db.query(`UPDATE extras SET price = 150000 WHERE id = 'champagne'`)
+  })
+  it('is only put in once, so a deleted sample stays deleted', async () => {
+    await db.query(`DELETE FROM companies WHERE id = 'savannah'`)
+    await seed(db)
+    const all = await catalog()
+    expect(all.companies.some((c: any) => c.id === 'savannah') || all.cars.some((c: any) => c.id === '7-series-abuja')).toBe(false)
+    expect(all.companies.some((c: any) => c.id === 'zuma')).toBe(true)
+  })
 })
 
 describe('rental companies', () => {

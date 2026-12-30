@@ -1,5 +1,5 @@
 import { text, validPhone, type Booking } from './booking.ts'
-import { bodyTypes, cities, occasions, type Car, type Company, type OccasionId } from './catalog.ts'
+import { bodyTypes, cities, occasions, type Car, type Company, type Lists, type OccasionId } from './catalog.ts'
 
 // What a rental company can put on the site. Checked by the forms and again by the server.
 
@@ -11,6 +11,8 @@ export interface Proof { cac: string; legalName: string; address: string; contac
 export interface OwnCompany extends Company { phone: string; status: CompanyStatus; proof: Proof; note: string }
 export interface Photo { src: string; alt: string }
 export type ListedCar = Car & { photos: Photo[] }
+/** What the site needs to show and price cars. */
+export interface Catalog extends Lists { companies: Company[]; cars: ListedCar[] }
 /** Customers only see a car once the site owner has checked its number plate. */
 export type OwnCar = ListedCar & { hidden: boolean; plate: string; checked: boolean }
 /** What a company sees about its own business. */

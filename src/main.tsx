@@ -7,7 +7,8 @@ import { cities, companies, findCar, occasions } from './data'
 import { revealOnScroll } from './reveal'
 import { useRoute } from './router'
 import { StoreProvider, useStore } from './store'
-import { Icon, Logo, type IconName } from './ui'
+import { Button } from './Button'
+import { Empty, Icon, Logo, type IconName } from './ui'
 import { CarDetails, Cars, Favourites } from './pages/Browse'
 import { Home } from './pages/Home'
 import { BookStep } from './pages/Book'
@@ -36,9 +37,11 @@ const companyMenu: typeof menu = [
 const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|companies-waiting)/.test(route) ? 'profile' : /^my-company-(new-car|car-)/.test(route) ? 'my-company-cars' : route === 'my-company-verify' ? 'my-company' : route)
 
 function Page({ route }: { route: string }) {
-  const { ready, user } = useStore()
+  const { ready, failed, start, user } = useStore()
+  if (route === 'welcome') return <Landing />
+  if (failed) return <Empty icon="car" title="We could not load the site"><p>Check your connection and try again.</p><Button onClick={start}>Try again</Button></Empty>
+  if (!ready) return <p className="wrap muted" role="status">Loading…</p>
   switch (route) {
-    case 'welcome': return <Landing />
     case 'join': return <Join key="up" start="up" />
     case 'join-sign-in': return <Join key="in" start="in" />
     case 'sign-in': return <CustomerSignIn then="home" />
@@ -46,8 +49,6 @@ function Page({ route }: { route: string }) {
   if (route.startsWith('my-company')) return <MyCompany route={route} />
   // Everything else is for customers, who sign in first and then carry on to the page they asked for.
   if (!user) return <CustomerSignIn />
-  // A car or company that joined can only be found once the list has arrived.
-  if (!ready && /^(car-|company-|cars|book|favourites)/.test(route)) return null
   const car = findCar(route.replace(/^car-/, ''))
   if (route.startsWith('car-') && car) return <CarDetails key={car.id} car={car} />
   const company = companies.find((c) => `company-${c.id}` === route)

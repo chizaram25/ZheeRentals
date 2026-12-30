@@ -1,6 +1,6 @@
 # ZheeRentals
 
-A portfolio web app that connects people with car rental companies in Lagos, Abuja and Port Harcourt. Visitors pick a city, choose a company, and book one of its cars with a driver. Every car belongs to one company and can only be booked in that company's city. Companies can join through the site, add their own cars and see their bookings. The site opens with sample companies, listed in `shared/catalog.ts`.
+A portfolio web app that connects people with car rental companies in Lagos, Abuja and Port Harcourt. Visitors pick a city, choose a company, and book one of its cars with a driver. Every car belongs to one company and can only be booked in that company's city. Companies can join through the site, add their own cars and see their bookings. The site opens with sample companies.
 
 React, TypeScript and Vite on the front. A small Hono server and Postgres behind it.
 
@@ -34,15 +34,27 @@ To run it as one app: `npm run build`, then `npm start`.
 2. On Render, create a Blueprint from this repository.
 3. Paste the connection string when Render asks for `DATABASE_URL`.
 
-The server creates its own tables the first time it starts, and adds new ones after an update.
+The server creates its own tables the first time it starts, fills them with the samples and prices in `samples/`, and adds new tables after an update. On Render it refuses to start without `DATABASE_URL`, because Render wipes its own disk on every deploy. To check which database a site is using, open `/api/health`: it should say `"database":"postgres"`.
 
 To approve rental companies, first create an account on the site with your email. Then set `OWNER_EMAIL` to that email on Render. Your profile page then shows **Approve companies**. Create the account first: emails are not confirmed, so anyone could sign up with an address that is still free.
 
 ## How it works
 
-- `shared/`: catalogue, price rule and booking checks, used by both the site and the server
+- `shared/`: price rule and booking checks, used by both the site and the server
+- `samples/`: what a new database is filled with
 - `server/`: accounts, favourites, availability, bookings and rental companies
 - `src/`: the site. The start page sends customers to `#sign-in` and then `#home`, and rental companies to `#join` and then their dashboard at `#my-company`
+
+**Everything is in Postgres** (`server/schema.sql`):
+
+| Tables | What they hold |
+| --- | --- |
+| `users`, `sessions`, `login_tries` | Accounts, who is signed in, and wrong password attempts |
+| `bookings`, `drafts`, `favourites` | Confirmed bookings, unfinished ones and saved cars |
+| `companies`, `cars`, `car_photos` | Rental companies, their checks, cars and photos |
+| `cities`, `occasions`, `durations`, `extras`, `offers`, `fees` | Places, prices and discounts |
+
+Change a price, an offer or an area in the database and the site follows, with no new deploy. Samples are copied in once, so one you delete stays deleted: `DELETE FROM companies WHERE sample` removes them all. The browser keeps only the sign-in cookie. The site's own artwork, icons and map roads are part of the code. A new area also needs its roads in `src/map/areas/`.
 
 **No double bookings.** Each booking stores the time it keeps the car off the road, including two hours to get it ready again. A Postgres exclusion constraint refuses two overlapping bookings of one car, even if two people confirm at the same moment.
 
@@ -50,7 +62,7 @@ To approve rental companies, first create an account on the site with your email
 
 **Prices are worked out on the server**, never taken from the browser. If a company changes a price while someone is booking, the new total is shown before they confirm.
 
-**Accounts.** Passwords are stored as salted scrypt hashes. The sign-in cookie cannot be read by scripts, and only a hash of it is stored. Eight wrong passwords lock an email for 15 minutes.
+**Accounts.** Passwords are stored as salted scrypt hashes. The sign-in cookie cannot be read by scripts, and only a hash of it is stored. Eight wrong passwords lock an email for 15 minutes. A booking someone has started is saved to their account, so they can finish it on another device.
 
 **Offers** come off the car and package automatically until their last day. The rule is in `shared/pricing.ts`, so the site and server always agree.
 

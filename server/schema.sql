@@ -46,10 +46,10 @@ END $$;
 
 CREATE INDEX IF NOT EXISTS bookings_by_user ON bookings (user_id, created_at DESC);
 
--- Rental companies that joined through the site. The made-up ones are in shared/catalog.ts.
+-- Rental companies. The made-up samples have no account behind them.
 CREATE TABLE IF NOT EXISTS companies (
   id         text PRIMARY KEY,
-  user_id    uuid NOT NULL UNIQUE REFERENCES users ON DELETE CASCADE,
+  user_id    uuid UNIQUE REFERENCES users ON DELETE CASCADE,
   name       text NOT NULL,
   city       text NOT NULL,
   area       text NOT NULL,
@@ -93,3 +93,63 @@ ALTER TABLE companies ADD COLUMN IF NOT EXISTS checks text[] NOT NULL DEFAULT '{
 ALTER TABLE companies ADD COLUMN IF NOT EXISTS note text NOT NULL DEFAULT '';
 ALTER TABLE cars ADD COLUMN IF NOT EXISTS plate text NOT NULL DEFAULT '';
 ALTER TABLE cars ADD COLUMN IF NOT EXISTS checked boolean NOT NULL DEFAULT false;
+
+-- Samples are companies without an account, and their photos describe themselves.
+ALTER TABLE companies ALTER COLUMN user_id DROP NOT NULL;
+ALTER TABLE companies ADD COLUMN IF NOT EXISTS sample boolean NOT NULL DEFAULT false;
+ALTER TABLE car_photos ADD COLUMN IF NOT EXISTS alt text NOT NULL DEFAULT '';
+
+-- What bookings are made of. Change a price or an offer here and the site follows.
+CREATE TABLE IF NOT EXISTS cities (
+  name     text PRIMARY KEY,
+  areas    text[] NOT NULL,
+  position integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS occasions (
+  id         text PRIMARY KEY,
+  name       text NOT NULL,
+  line       text NOT NULL,
+  adjustment integer NOT NULL,
+  position   integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS durations (
+  id       text PRIMARY KEY,
+  name     text NOT NULL,
+  hours    integer NOT NULL,
+  share    double precision NOT NULL,
+  position integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS extras (
+  id       text PRIMARY KEY,
+  name     text NOT NULL,
+  line     text NOT NULL,
+  price    integer NOT NULL,
+  position integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS offers (
+  occasion text PRIMARY KEY REFERENCES occasions ON DELETE CASCADE,
+  name     text NOT NULL,
+  percent  integer NOT NULL CHECK (percent BETWEEN 1 AND 100),
+  until    date NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fees (
+  name   text PRIMARY KEY,
+  amount integer NOT NULL
+);
+
+-- The booking each person has started but not confirmed.
+CREATE TABLE IF NOT EXISTS drafts (
+  user_id  uuid PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+  details  jsonb NOT NULL,
+  saved_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- Wrong passwords per email, to stop guessing.
+CREATE TABLE IF NOT EXISTS login_tries (
+  email text PRIMARY KEY,
+  count integer NOT NULL,
+  until timestamptz NOT NULL
+);
+
+-- Has a row once the samples and prices are in, so that deleted ones do not come back.
+CREATE TABLE IF NOT EXISTS seeded (name text PRIMARY KEY, at timestamptz NOT NULL DEFAULT now());

@@ -1,39 +1,46 @@
 import { randomBytes } from 'node:crypto'
-import type { Company, Offered } from '../shared/catalog.ts'
-import { findOffered } from '../shared/catalog.ts'
-import { isNewPhoto, photoAlt, photoBase64, type Applicant, type CarInput, type CompanyInput, type ListedCar, type OwnCar, type OwnCompany, type Proof } from '../shared/company.ts'
+import { setLists, type Company, type Lists, type Offered } from '../shared/catalog.ts'
+import { isNewPhoto, photoAlt, photoBase64, type Applicant, type CarInput, type Catalog, type CompanyInput, type ListedCar, type OwnCar, type OwnCompany, type Proof } from '../shared/company.ts'
 import type { Db, Query } from './db.ts'
 
-/** A readable id that cannot be the id of a sample: "zara-cars-3f9a1c". */
+/** A readable id: "zara-cars-3f9a1c". */
 const newId = (name: string) => {
   const words = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40)
   return `${words || 'x'}-${randomBytes(3).toString('hex')}`
 }
 
-const PHOTOS = `ARRAY(SELECT p.id FROM car_photos p WHERE p.car_id = c.id ORDER BY p.position) AS photos`
+const PHOTOS = `(SELECT coalesce(json_agg(json_build_object('id', p.id, 'alt', p.alt) ORDER BY p.position), '[]') FROM car_photos p WHERE p.car_id = c.id) AS photos`
 const photoPath = (id: string) => `/api/photos/${id}`
 
-const toCompany = (r: any): Company => ({ id: r.id, name: r.name, city: r.city, area: r.area, about: r.about, checked: r.status === 'live' })
+const toCompany = (r: any): Company => ({ id: r.id, name: r.name, city: r.city, area: r.area, about: r.about, checked: r.status === 'live' && !r.sample })
 export const toOwnCompany = (r: any): OwnCompany => ({ ...toCompany(r), phone: r.phone, status: r.status, note: r.note,
   proof: { cac: r.cac, legalName: r.legal_name, address: r.address, contact: r.contact } })
 const toCar = (r: any): ListedCar => ({
   id: r.id, company: r.company_id, name: r.name, body: r.body, seats: r.seats, dayRate: r.day_rate, blurb: r.blurb,
-  features: r.features, occasions: r.occasions, photos: r.photos.map((id: string, i: number) => ({ src: photoPath(id), alt: photoAlt(r, i) })),
+  features: r.features, occasions: r.occasions, photos: r.photos.map((p: { id: string; alt: string }, i: number) => ({ src: photoPath(p.id), alt: p.alt || photoAlt(r, i) })),
 })
 const toOwnCar = (r: any): OwnCar => ({ ...toCar(r), hidden: r.hidden, plate: r.plate, checked: r.checked })
 
-/** The companies customers can book from, and the cars they are showing. */
-export async function catalogue({ query }: Db) {
+/** Reads the cities, prices and offers, and puts them in place for the shared rules. */
+export async function loadLists({ query }: Db) {
+  const all = (table: string, order: string, fields = '*') => `(SELECT coalesce(json_agg(t ORDER BY t.${order}), '[]') FROM (SELECT ${fields} FROM ${table}) t)`
+  const { rows: [lists] } = await query(`SELECT ${all('cities', 'position')} AS cities, ${all('occasions', 'position')} AS occasions, ${all('durations', 'position')} AS durations,
+    ${all('extras', 'position')} AS extras, ${all('offers', 'occasion')} AS offers, coalesce((SELECT amount FROM fees WHERE name = 'service'), 0) AS "serviceFee"`)
+  setLists(lists)
+  return lists as Lists
+}
+
+/** Everything the site shows: the lists, the companies customers can book from, and the cars they are showing. Samples come last. */
+export async function catalogue(db: Db): Promise<Catalog> {
+  const { query } = db, lists = await loadLists(db)
   const cars = (await query(`SELECT c.*, ${PHOTOS} FROM cars c JOIN companies o ON o.id = c.company_id
-    WHERE o.status = 'live' AND c.checked AND NOT c.hidden ORDER BY c.created_at`)).rows.map(toCar)
-  const companies = (await query(`SELECT * FROM companies WHERE status = 'live' ORDER BY created_at`)).rows.map(toCompany)
-  return { companies: companies.filter((o) => cars.some((c) => c.company === o.id)), cars }
+    WHERE o.status = 'live' AND c.checked AND NOT c.hidden ORDER BY o.sample, c.created_at`)).rows.map(toCar)
+  const companies = (await query(`SELECT * FROM companies WHERE status = 'live' ORDER BY sample, created_at`)).rows.map(toCompany)
+  return { ...lists, companies: companies.filter((o) => cars.some((c) => c.company === o.id)), cars }
 }
 
 /** A car that can be booked right now, with its company. */
 export async function offered({ query }: Db, id: string): Promise<Offered | undefined> {
-  const sample = findOffered(id)
-  if (sample) return sample
   const { rows: [car] } = await query(`SELECT c.*, ${PHOTOS} FROM cars c JOIN companies o ON o.id = c.company_id
     WHERE c.id = $1 AND o.status = 'live' AND c.checked AND NOT c.hidden`, [id])
   if (!car) return undefined

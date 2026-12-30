@@ -1,7 +1,9 @@
 import { readFile } from 'node:fs/promises'
+import { seed } from './seed.ts'
 
 export type Query = (sql: string, params?: unknown[]) => Promise<{ rows: any[] }>
 export interface Db {
+  kind: 'postgres' | 'embedded'
   query: Query
   /** Runs everything `work` does, or nothing at all if it throws. */
   together<T>(work: (query: Query) => Promise<T>): Promise<T>
@@ -12,6 +14,12 @@ const schema = () => readFile(new URL('./schema.sql', import.meta.url), 'utf8')
 
 /** Postgres when DATABASE_URL is set, otherwise an embedded Postgres kept in `folder`. */
 export async function openDb(folder?: string): Promise<Db> {
+  const db = await connect(folder)
+  await seed(db)
+  return db
+}
+
+async function connect(folder?: string): Promise<Db> {
   if (process.env.DATABASE_URL) {
     const { default: pg } = await import('pg')
     const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL })
@@ -19,6 +27,7 @@ export async function openDb(folder?: string): Promise<Db> {
     pool.on('error', (e) => console.warn('Lost an idle database connection:', e.message))
     await pool.query(await schema())
     return {
+      kind: 'postgres',
       query: (sql, params) => pool.query(sql, params),
       async together(work) {
         const client = await pool.connect()
@@ -42,6 +51,7 @@ export async function openDb(folder?: string): Promise<Db> {
   const lite = await PGlite.create({ dataDir: folder, extensions: { btree_gist } })
   await lite.exec(await schema())
   return {
+    kind: 'embedded',
     query: (sql, params) => lite.query(sql, params),
     together: (work) => lite.transaction((t) => work((sql, params) => t.query(sql, params))) as never,
     close: () => lite.close(),

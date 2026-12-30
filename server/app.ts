@@ -3,18 +3,19 @@ import { Hono, type Context } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
-import { blockedWindow, canCancel, passwordOk, PASSWORD_RULE, readAccount, readBooking, readSlot, type Booking } from '../shared/booking.ts'
+import { blockedWindow, canCancel, passwordOk, PASSWORD_RULE, readAccount, readBooking, readDraft, readSlot, type Booking } from '../shared/booking.ts'
 import { cityOf } from '../shared/catalog.ts'
 import { allChecked, checks as allChecks, maxCars, readCar, readCompany, readProof, type Garage } from '../shared/company.ts'
 import { naira } from '../shared/pricing.ts'
-import { addCar, applicants, carsOfCompany, catalogue, checkAgain, companyOfUser, hasHires, offered, saveCompany, saveProof, updateCar } from './companies.ts'
+import { addCar, applicants, carsOfCompany, catalogue, checkAgain, companyOfUser, hasHires, loadLists, offered, saveCompany, saveProof, updateCar } from './companies.ts'
 import type { Db } from './db.ts'
 import { checkPassword, dummyHash, hashPassword, hashToken, newToken } from './passwords.ts'
 
 const COOKIE = 'zr_session'
 const SESSION_DAYS = 30
 const LOGIN_TRIES = 8
-const LOGIN_WINDOW = 15 * 60_000
+/** Photos kept in memory, so that most visits do not fetch them from the database again. */
+const PHOTOS_KEPT = 60
 
 interface Account { id: string; name: string; email: string }
 
@@ -27,7 +28,7 @@ const code = (e: unknown) => (e as { code?: string }).code
 export function createApp(db: Db, { secure = process.env.NODE_ENV === 'production', ownerEmail = process.env.OWNER_EMAIL ?? '' } = {}) {
   const owns = (user: Account) => user.email === ownerEmail.trim().toLowerCase()
   const app = new Hono()
-  const tries = new Map<string, { count: number; until: number }>()
+  const photos = new Map<string, Uint8Array<ArrayBuffer>>()
 
   app.onError((e, c) => {
     if (e instanceof HTTPException) return c.json({ message: e.message }, e.status)
@@ -43,6 +44,9 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     c.header('Cache-Control', 'no-store')
     await next()
   })
+  // These check what they are sent against the cities and prices, which can change in the database at any time.
+  for (const path of ['/api/busy', '/api/bookings', '/api/draft', '/api/company', '/api/company/*'])
+    app.use(path, async (_, next) => { await loadLists(db); await next() })
 
   const body = async (c: Context): Promise<Record<string, unknown>> => {
     const raw: unknown = await c.req.json().catch(() => null)
@@ -69,9 +73,10 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
 
   async function profile(user: Account) {
     const { rows } = await db.query(`SELECT car_id FROM favourites WHERE user_id = $1`, [user.id])
+    const { rows: [draft] } = await db.query(`SELECT details FROM drafts WHERE user_id = $1`, [user.id])
     return {
       user: { name: user.name, email: user.email }, favourites: rows.map((r) => r.car_id as string),
-      company: (await companyOfUser(db, user.id))?.name ?? null, owner: owns(user),
+      company: (await companyOfUser(db, user.id))?.name ?? null, owner: owns(user), draft: draft?.details ?? null,
     }
   }
 
@@ -83,7 +88,7 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
 
   app.get('/api/me', async (c) => {
     const user = await account(c)
-    return c.json(user ? await profile(user) : { user: null, favourites: [], company: null, owner: false })
+    return c.json(user ? await profile(user) : { user: null, favourites: [], company: null, owner: false, draft: null })
   })
 
   app.post('/api/signup', async (c) => {
@@ -101,15 +106,14 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
 
   /** Checks a password, allowing only a few tries per email. Returns the account when it is right. */
   async function verify(email: string, password: string): Promise<Account | null> {
-    const now = Date.now()
-    for (const [key, t] of tries) if (t.until < now) tries.delete(key)
-    const attempt = tries.get(email) ?? { count: 0, until: now + LOGIN_WINDOW }
-    if (attempt.count >= LOGIN_TRIES) return fail(429, 'Too many tries. Wait 15 minutes and try again.')
-    tries.set(email, { ...attempt, count: attempt.count + 1 })
+    await db.query(`DELETE FROM login_tries WHERE until < now()`)
+    const { rows: [{ count }] } = await db.query(`INSERT INTO login_tries AS t VALUES ($1, 1, now() + interval '15 minutes')
+      ON CONFLICT (email) DO UPDATE SET count = least(t.count + 1, 1000) RETURNING count`, [email])
+    if (count > LOGIN_TRIES) return fail(429, 'Too many tries. Wait 15 minutes and try again.')
     const { rows } = await db.query(`SELECT * FROM users WHERE email = $1`, [email])
     const right = await checkPassword(password.slice(0, 200), rows[0]?.password_hash ?? dummyHash)
     if (!rows[0] || !right) return null
-    tries.delete(email)
+    await db.query(`DELETE FROM login_tries WHERE email = $1`, [email])
     return rows[0]
   }
 
@@ -142,6 +146,7 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     const company = await companyOfUser(db, user.id)
     if (company && (await hasHires(db, company.id))) return fail(409, 'Your company still has bookings to finish. You can delete the account after the last one.')
     await db.query(`DELETE FROM users WHERE id = $1`, [user.id])
+    photos.clear()
     deleteCookie(c, COOKIE, { path: '/' })
     return c.json({ ok: true })
   })
@@ -158,6 +163,13 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     if (on && !(await offered(db, id))) return fail(404, 'No such car.')
     if (on) await db.query(`INSERT INTO favourites VALUES ($1, $2) ON CONFLICT DO NOTHING`, [user.id, id])
     else await db.query(`DELETE FROM favourites WHERE user_id = $1 AND car_id = $2`, [user.id, id])
+    return c.json({ ok: true })
+  })
+
+  /** Keeps an unfinished booking with the account, so it can be finished later or on another device. */
+  app.put('/api/draft', async (c) => {
+    const user = await signedIn(c), draft = readDraft(await body(c))
+    await db.query(`INSERT INTO drafts (user_id, details) VALUES ($1, $2::jsonb) ON CONFLICT (user_id) DO UPDATE SET details = $2::jsonb, saved_at = now()`, [user.id, JSON.stringify(draft)])
     return c.json({ ok: true })
   })
 
@@ -210,14 +222,21 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     return c.json(await fullBooking(rows[0].number))
   })
 
-  /** Real companies and their cars. The samples come with the site itself. */
+  /** Every company and car, with the cities, prices and offers. */
   app.get('/api/catalog', async (c) => c.json(await catalogue(db)))
 
   app.get('/api/photos/:id', async (c) => {
-    const { rows } = await db.query(`SELECT jpeg FROM car_photos WHERE id::text = $1`, [c.req.param('id')])
-    if (!rows[0]) return fail(404, 'No such photo.')
+    const id = c.req.param('id')
+    let photo = photos.get(id)
+    if (!photo) {
+      const { rows } = await db.query(`SELECT jpeg FROM car_photos WHERE id::text = $1`, [id])
+      if (!rows[0]) return fail(404, 'No such photo.')
+      photo = new Uint8Array(rows[0].jpeg)
+      if (photos.size >= PHOTOS_KEPT) photos.delete(photos.keys().next().value!)
+      photos.set(id, photo)
+    }
     // A photo never changes: a new one gets a new address.
-    return c.body(new Uint8Array(rows[0].jpeg), 200, {
+    return c.body(photo, 200, {
       'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=31536000, immutable',
     })
   })
@@ -261,7 +280,9 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
   app.put('/api/company/cars/:id', async (c) => {
     const company = await ownCompany(c), input = readCar(await body(c))
     if (typeof input === 'string') return fail(400, input)
-    return (await updateCar(db, company.id, c.req.param('id'), input)) ? c.json({ ok: true }) : fail(404, 'No such car.')
+    const changed = await updateCar(db, company.id, c.req.param('id'), input)
+    photos.clear() // some may have been taken away
+    return changed ? c.json({ ok: true }) : fail(404, 'No such car.')
   })
 
   /** Hides a car from customers, or shows it again. Bookings already made stay. */
@@ -275,6 +296,7 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
     const company = await ownCompany(c), id = c.req.param('id')
     if (await hasHires(db, company.id, id)) return fail(409, 'This car still has a booking to finish. Hide it to stop new bookings.')
     const { rows } = await db.query(`DELETE FROM cars WHERE id = $1 AND company_id = $2 RETURNING id`, [id, company.id])
+    photos.clear()
     return rows[0] ? c.json({ ok: true }) : fail(404, 'No such car.')
   })
 
@@ -314,7 +336,7 @@ export function createApp(db: Db, { secure = process.env.NODE_ENV === 'productio
 
   app.get('/api/health', async (c) => {
     await db.query('SELECT 1')
-    return c.json({ ok: true })
+    return c.json({ ok: true, database: db.kind })
   })
 
   app.all('/api/*', (c) => c.json({ message: 'Not found.' }, 404))

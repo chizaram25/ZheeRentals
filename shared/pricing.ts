@@ -1,7 +1,5 @@
-import { extras, findDuration, offerFor, type Car, type DurationId, type ExtraId, type Occasion, type Offer } from './catalog.ts'
+import { extras, findDuration, offerFor, serviceFee, type Car, type DurationId, type ExtraId, type Occasion, type Offer } from './catalog.ts'
 import { lagosToday } from './dates.ts'
-
-export const SERVICE_FEE = 20000
 
 export interface Quote {
   hire: number
@@ -24,8 +22,8 @@ export function quote(car: Car, occasion: Occasion, duration: DurationId, extraI
   const adjustment = packageChange(occasion, hire)
   const offer = offerFor(occasion.id, today)
   const discount = offer ? Math.round(((hire + adjustment) * offer.percent) / 100) : 0
-  const total = hire + adjustment - discount + chosen.reduce((sum, e) => sum + e.price, 0) + SERVICE_FEE
-  return { hire, adjustment, offer, discount, extras: chosen, fee: SERVICE_FEE, total }
+  const total = hire + adjustment - discount + chosen.reduce((sum, e) => sum + e.price, 0) + serviceFee
+  return { hire, adjustment, offer, discount, extras: chosen, fee: serviceFee, total }
 }
 
 export const naira = (n: number) => `${n < 0 ? '−' : ''}₦${Math.abs(n).toLocaleString('en-US')}`

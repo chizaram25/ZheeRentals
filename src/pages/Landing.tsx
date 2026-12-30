@@ -1,8 +1,8 @@
 import { useEffect, type ReactNode } from 'react'
 import { DRIVE_MINUTES } from '../../shared/tracking.ts'
 import { cars, cities, companies, companyOf } from '../data'
-import hire from '../img/ghost-alley.jpg'
-import list from '../img/land-cruiser-black.jpg'
+import hire from '../../samples/photos/ghost-alley.jpg'
+import list from '../../samples/photos/land-cruiser-black.jpg'
 import { go } from '../router'
 import { useStore } from '../store'
 import { Button } from '../Button'
@@ -55,12 +55,12 @@ export function Landing() {
           <Steps title="How listing works" list={forCompanies} />
         </div>
       </section>
-      <section className="wrap places">
-        <h2>Three cities so far</h2>
+      {cars.length > 0 && <section className="wrap places">
+        <h2>Where you can book</h2>
         <div>
           {cities.map((c) => {
             const here = cars.filter((x) => companyOf(x).city === c.name), best = [...here].sort((a, b) => b.dayRate - a.dayRate)[0]
-            return (
+            return best && (
               <figure key={c.name}>
                 <img loading="lazy" src={best.photos[0].src} alt={best.photos[0].alt} />
                 <figcaption><b>{c.name}</b><span>{companies.filter((x) => x.city === c.name).length} companies, {here.length} cars</span></figcaption>
@@ -68,7 +68,7 @@ export function Landing() {
             )
           })}
         </div>
-      </section>
+      </section>}
     </>
   )
 }

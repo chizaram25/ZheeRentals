@@ -1,13 +1,13 @@
-import { blockedWindow, canCancel, clashes, passwordOk, PASSWORD_RULE, readAccount, readBooking, type Booking, type Slot } from '../../shared/booking.ts'
+import { blockedWindow, canCancel, clashes, passwordOk, PASSWORD_RULE, readAccount, readBooking, readDraft, type Booking, type Draft, type Slot } from '../../shared/booking.ts'
 import { addDays, firstDate, fromKey, toKey } from '../../shared/dates.ts'
-import { findOffered } from '../../shared/catalog.ts'
-import { maxCars, photoAlt, readCar, readCompany, readProof, type OwnCar, type OwnCompany } from '../../shared/company.ts'
+import * as samples from '../../samples/data.ts'
+import { maxCars, photoAlt, readCar, readCompany, readProof, type ListedCar, type OwnCar, type OwnCompany } from '../../shared/company.ts'
 import { ApiError, nobody, type Api, type Profile } from './types.ts'
 
 // Stands in for the server in the preview build. It follows the same rules but
 // keeps everything in this browser, so nothing here is shared or secure.
 
-interface Member { name: string; email: string; salt: string; hash: string; favourites: string[]; bookings: Booking[]; company?: OwnCompany; cars?: OwnCar[] }
+interface Member { name: string; email: string; salt: string; hash: string; favourites: string[]; bookings: Booking[]; draft?: Draft; company?: OwnCompany; cars?: OwnCar[] }
 interface Saved { members: Member[]; current: string | null }
 
 const KEY = 'zheerentals-preview'
@@ -31,7 +31,7 @@ async function digest(password: string, salt: string) {
   return Array.from(new Uint8Array(bits), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
-const profile = (m?: Member): Profile => (m ? { user: { name: m.name, email: m.email }, favourites: m.favourites, company: m.company?.name ?? null, owner: false } : nobody)
+const profile = (m?: Member): Profile => (m ? { user: { name: m.name, email: m.email }, favourites: m.favourites, company: m.company?.name ?? null, owner: false, draft: m.draft ?? null } : nobody)
 const member = (s: Saved) => s.members.find((m) => m.email === s.current)
 function signedIn(s: Saved) {
   const m = member(s)
@@ -49,9 +49,16 @@ const taken = (s: Saved) => [
   ...s.members.flatMap((m) => m.bookings).filter((b) => b.status === 'confirmed'),
 ]
 
+const files = import.meta.glob<string>('../../samples/photos/*.jpg', { eager: true, import: 'default' })
+const sampleCars: ListedCar[] = samples.cars.map((c) => ({ ...c, photos: c.photos.map((p) => ({ src: files[`../../samples/photos/${p.file}`], alt: p.alt })) }))
+function sample(id: string) {
+  const car = sampleCars.find((c) => c.id === id)
+  return car && { car, company: samples.companies.find((o) => o.id === car.company)! }
+}
+
 /** Cars of companies made in this browser. They go live at once, because nobody else can see them. */
 const showing = (s: Saved) => s.members.flatMap((m) => (m.cars ?? []).filter((c) => !c.hidden).map((car) => ({ car, company: m.company! })))
-const offered = (s: Saved, id: string) => findOffered(id) ?? showing(s).find((o) => o.car.id === id)
+const offered = (s: Saved, id: string) => sample(id) ?? showing(s).find((o) => o.car.id === id)
 const allBookings = (s: Saved) => s.members.flatMap((m) => m.bookings)
 function garage(s: Saved) {
   const { company = null, cars = [] } = signedIn(s)
@@ -102,6 +109,11 @@ export const browserApi: Api = {
     m.favourites = on ? [...new Set([...m.favourites, id])] : m.favourites.filter((f) => f !== id)
     write(s)
   },
+  async saveDraft(draft) {
+    const s = read()
+    signedIn(s).draft = readDraft({ ...draft })
+    write(s)
+  },
   async busy(slot) { return [...new Set(taken(read()).filter((b) => clashes(b, slot)).map((b) => b.carId))] },
   async bookings() { return signedIn(read()).bookings },
   async book(raw) {
@@ -126,7 +138,7 @@ export const browserApi: Api = {
   },
   async catalog() {
     const list = showing(read())
-    return { companies: [...new Set(list.map((o) => o.company))], cars: list.map((o) => o.car) }
+    return { ...samples.lists, companies: [...new Set(list.map((o) => o.company)), ...samples.companies], cars: [...list.map((o) => o.car), ...sampleCars] }
   },
   async garage() { return garage(read()) },
   async saveCompany(raw) {
