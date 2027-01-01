@@ -5,7 +5,8 @@ import '@fontsource-variable/red-hat-text'
 import './style.css'
 import { cities, companies, findCar, occasions } from './data'
 import { revealOnScroll } from './reveal'
-import { useRoute } from './router'
+import { forward, go, installed, landing, onLanding, useRoute } from './router'
+import { InstallButton, setUpApp, useOnline } from './Install'
 import { StoreProvider, useStore } from './store'
 import { Button } from './Button'
 import { Empty, Icon, Logo, type IconName } from './ui'
@@ -37,10 +38,17 @@ const companyMenu: typeof menu = [
 const current = (route: string) => (route.startsWith('booking-') ? 'bookings' : /^(account-settings|companies-waiting)/.test(route) ? 'profile' : /^my-company-(new-car|car-)/.test(route) ? 'my-company-cars' : route === 'my-company-verify' ? 'my-company' : route)
 
 function Page({ route }: { route: string }) {
-  const { ready, failed, start, user } = useStore()
+  const { ready, failed, start, user, company: own } = useStore()
+  const online = useOnline()
+  // Try again by itself once the connection is back.
+  useEffect(() => { if (failed && online) start() }, [online])
+  // Just opened: people who run a company start at its dashboard, everyone else at Home.
+  const opened = route === '' && !!user
+  useEffect(() => { if (opened) go(own ? 'my-company' : 'home') }, [opened, own])
   if (route === 'welcome') return <Landing />
-  if (failed) return <Empty icon="car" title="We could not load the site"><p>Check your connection and try again.</p><Button onClick={start}>Try again</Button></Empty>
+  if (failed) return <Empty icon="car" title={online ? 'We could not load ZheeRentals' : 'You are offline'}><p>{online ? 'Check your connection and try again.' : 'Cars, prices and bookings need the internet. This page opens by itself when you are back online.'}</p><Button onClick={start}>Try again</Button></Empty>
   if (!ready) return <p className="wrap muted" role="status">Loading…</p>
+  if (opened) return null
   switch (route) {
     case 'join': return <Join key="up" start="up" />
     case 'join-sign-in': return <Join key="in" start="in" />
@@ -72,7 +80,8 @@ function Page({ route }: { route: string }) {
 
 function App() {
   const route = useRoute()
-  const { company, user } = useStore()
+  const { company, user, ready } = useStore()
+  const online = useOnline()
   const inside = route.startsWith('my-company') && (!!company || user === undefined)
   // The way in: the start page and the sign-up pages have no menu, so there is only one thing to do.
   const entrance = /^(welcome|join|sign-in)/.test(route) || user === null
@@ -84,19 +93,21 @@ function App() {
   return (
     <>
       <header className="glass">
-        <a href={entrance ? '#welcome' : inside ? '#my-company' : '#home'} aria-label={entrance ? 'ZheeRentals start page' : inside ? 'Dashboard' : 'ZheeRentals home'}><Logo /></a>
+        <a href={entrance ? (installed() ? '#sign-in' : landing) : inside ? '#my-company' : '#home'} aria-label={entrance ? (installed() ? 'ZheeRentals' : 'ZheeRentals start page') : inside ? 'Dashboard' : 'ZheeRentals home'}><Logo /></a>
         {!entrance && <nav className="browse" aria-label="Browse">
           {!inside && [['cars', 'Rental companies'], ['offers', 'Offers'], ['help', 'Help']].map(([to, name]) => <a key={to} href={`#${to}`} aria-current={route.split('-')[0].replace('company', 'cars') === to ? 'page' : undefined}>{name}</a>)}
           {inside && <a className="swap" href="#home">Customer site</a>}
         </nav>}
+        {!inside && <InstallButton />}
       </header>
+      {!online && ready && !onLanding && <p className="offline" role="status">You are offline. Prices and bookings need the internet.</p>}
       {!entrance && <nav className="main-menu glass" aria-label="Main">
         {(inside ? companyMenu : menu).map((m) => <a key={m.route} href={`#${m.route}`} aria-current={current(route) === m.route ? 'page' : undefined}><Icon name={m.icon} />{m.name}</a>)}
       </nav>}
       <main ref={main}><Page route={route} /></main>
-      <footer className={entrance ? 'short' : undefined}>
+      <footer className={entrance || !ready ? 'short' : undefined}>
         <div><Logo /><p>Book cars with a driver from rental companies in Lagos, Abuja and Port Harcourt.</p></div>
-        {!entrance && <>
+        {!entrance && ready && <>
         <nav aria-label="Rental companies"><b>Rental companies</b>{companies.slice(0, 7).map((c) => <a key={c.id} href={`#company-${c.id}`}>{c.name}</a>)}</nav>
         <nav aria-label="Occasions"><b>Occasions</b>{occasions.map((o) => <a key={o.id} href={`#cars-${o.id}`}>{o.name}</a>)}<a href="#offers">Offers</a></nav>
         <nav aria-label="Your account"><b>Your account</b><a href="#bookings">Bookings</a><a href="#favourites">Favourites</a><a href="#profile">Profile</a><a href="#help">Help</a></nav>
@@ -108,4 +119,6 @@ function App() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StoreProvider><App /></StoreProvider>)
+setUpApp()
+// An old link, such as /#home, goes to its new address instead.
+if (!forward()) createRoot(document.getElementById('root')!).render(<StoreProvider><App /></StoreProvider>)

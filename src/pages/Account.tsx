@@ -5,7 +5,8 @@ import { useStore } from '../store'
 import { Button } from '../Button'
 import { CheckedForm, Field, mistakes, NewPassword, Sending } from '../Field'
 import { Icon } from '../ui'
-import { go } from '../router'
+import { leave } from '../router'
+import { InstallButton } from '../Install'
 
 export const problem = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
 
@@ -84,9 +85,10 @@ export function Profile() {
         <a href="#offers"><Icon name="tag" />Offers<Icon name="next" /></a>
         <a href="#account-settings"><Icon name="settings" />Settings<Icon name="next" /></a>
         <a href="#help"><Icon name="help" />Help<Icon name="next" /></a>
+        <InstallButton row />
       </nav>
       {error && <p className="error" role="alert">{error}</p>}
-      <Button line onClick={() => signOut().then(() => go('welcome'), (e) => setError(problem(e)))}>Sign out</Button>
+      <Button line onClick={() => signOut().then(leave, (e) => setError(problem(e)))}>Sign out</Button>
     </div>
   )
 }
@@ -135,7 +137,7 @@ export function Settings() {
         <label>Current password<input id="settings-current-password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} /></label>
         <label>New password<input id="settings-new-password" type="password" autoComplete="new-password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} /></label>
       </Panel>
-      <Panel title="Delete account" action="Delete my account" onSend={async () => { await deleteAccount(last); go('welcome') }}>
+      <Panel title="Delete account" action="Delete my account" onSend={async () => { await deleteAccount(last); leave() }}>
         <p>This removes your account, favourites and bookings for good, and frees any cars you have booked.{company && ` It also removes ${company} and its cars from the site.`}</p>
         <label>Enter your password to confirm<input id="settings-delete-password" type="password" autoComplete="current-password" required value={last} onChange={(e) => setLast(e.target.value)} /></label>
       </Panel>

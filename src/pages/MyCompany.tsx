@@ -6,9 +6,10 @@ import { naira } from '../../shared/pricing.ts'
 import { isPreview } from '../api/index.ts'
 import { bodyTypes, cities, extras, findDuration, findOccasion, occasions, type BodyType, type OccasionId } from '../data'
 import { shrink } from '../photo'
-import { go } from '../router'
+import { go, installed, landing, leave } from '../router'
 import { useStore } from '../store'
 import { Button } from '../Button'
+import { InstallButton } from '../Install'
 import { CarPicture, Empty, Icon, Rates, type IconName } from '../ui'
 import { CheckedForm, Field, mistakes, NewPassword, Sending } from '../Field'
 import { goodAccount, PreviewNote, problem, SignIn, SignSwitch } from './Account'
@@ -136,7 +137,7 @@ export function Join({ start }: { start: 'in' | 'up' }) {
   return (
     <div className="wrap join">
       <div>
-        <a className="back" href="#welcome"><Icon name="back" />Back</a>
+        <a className="back" href={installed() ? '#sign-in' : landing}><Icon name="back" />Back</a>
         <div className="panel">
           {signedIn ? (
             <>
@@ -263,7 +264,7 @@ function Details({ company, onSaved }: { company: OwnCompany; onSaved: (g: Garag
   const { signOut, user } = useStore()
   const [saved, setSaved] = useState(false)
   return <div className="panel slim">{company.status === 'live' && !isPreview && <p className="muted">If you change the name or phone number, your cars are hidden until we have checked them again.</p>}<CompanyForm start={company} joined action="Save details" onDone={(g) => { onSaved(g); setSaved(true) }} />{saved && <p className="fine" role="status">Details saved.</p>}
-    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#my-company-verify">Verification</a><a href="#account-settings">Change password</a><button onClick={() => { signOut().then(() => go('welcome')) }}>Sign out</button></div></div>
+    <div className="manage"><p className="muted">Signed in as {user?.email}</p><a href="#my-company-verify">Verification</a><a href="#account-settings">Change password</a><InstallButton /><button onClick={() => { signOut().then(leave) }}>Sign out</button></div></div>
 }
 
 function Fleet({ cars, reload }: { cars: OwnCar[]; reload: () => void }) {

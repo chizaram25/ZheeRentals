@@ -1,0 +1,27 @@
+{
+  "name": "ZheeRentals",
+  "short_name": "ZheeRentals",
+  "description": "Book a car with a driver from rental companies in Lagos, Abuja and Port Harcourt.",
+  "id": "/app/",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "lang": "en",
+  "background_color": "#f7f3ea",
+  "theme_color": "#f7f3ea",
+  "categories": ["travel", "lifestyle"],
+  "icons": [
+    { "src": "/app/icons/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icons/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icons/maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/app/icons/phone-home.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Find a car and driver" },
+    { "src": "/app/icons/phone-companies.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Rental companies and their cars" },
+    { "src": "/app/icons/wide-home.jpg", "sizes": "1366x850", "type": "image/jpeg", "form_factor": "wide", "label": "Find a car and driver" }
+  ],
+  "shortcuts": [
+    { "name": "My bookings", "url": "/app/#bookings", "icons": [{ "src": "/app/icons/192.png", "sizes": "192x192" }] },
+    { "name": "Find a car", "url": "/app/#cars", "icons": [{ "src": "/app/icons/192.png", "sizes": "192x192" }] }
+  ]
+}

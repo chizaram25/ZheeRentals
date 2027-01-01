@@ -16,6 +16,11 @@ app.use('/assets/*', async (c, next) => {
   await next()
   if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
 })
+// Everything else is checked each time, so a new version is seen at once.
+app.use('*', async (c, next) => {
+  await next()
+  if (!c.res.headers.has('Cache-Control')) c.header('Cache-Control', 'no-cache')
+})
 app.use('*', serveStatic({ root: './dist' }))
 
 const port = Number(process.env.PORT ?? 3001)

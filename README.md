@@ -45,7 +45,8 @@ To approve rental companies, first create an account on the site with your email
 - `shared/`: price rule and booking checks, used by both the site and the server
 - `samples/`: what a new database is filled with
 - `server/`: accounts, favourites, availability, bookings and rental companies
-- `src/`: the site. The start page sends customers to `#sign-in` and then `#home`, and rental companies to `#join` and then their dashboard at `#my-company`
+- `src/`: the site. The landing page at `/` sends customers to `/app/#sign-in` and then `/app/#home`, and rental companies to `/app/#join` and then their dashboard at `/app/#my-company`
+- `public/app/`: what makes the app installable: its manifest, icons and service worker
 
 **Everything is in Postgres** (`server/schema.sql`):
 
@@ -56,7 +57,9 @@ To approve rental companies, first create an account on the site with your email
 | `companies`, `cars`, `car_photos` | Rental companies, their checks, cars and photos |
 | `cities`, `occasions`, `durations`, `extras`, `offers`, `fees` | Places, prices and discounts |
 
-Change a price, an offer or an area in the database and the site follows, with no new deploy. Samples are copied in once, so one you delete stays deleted: `DELETE FROM companies WHERE sample` removes them all. The browser keeps only the sign-in cookie. The site's own artwork, icons and map roads are part of the code. A new area also needs its roads in `src/map/areas/`.
+Change a price, an offer or an area in the database and the site follows, with no new deploy. Samples are copied in once, so one you delete stays deleted: `DELETE FROM companies WHERE sample` removes them all. The browser keeps the sign-in cookie, plus copies of the app's files and car photos so that it opens quickly. The site's own artwork, icons and map roads are part of the code. A new area also needs its roads in `src/map/areas/`.
+
+**The app can be installed.** Everything under `/app/` is a progressive web app with its own icon and window. The landing page at `/` stays a normal website. Older links such as `/#home` still work. Chrome, Edge and Samsung Internet offer to install it, and iPhones and iPads get short instructions. `public/app/sw.js` keeps the app's own files and car photos on the device, so it opens quickly and can say when there is no connection. Accounts, prices and bookings always come from the server and are never kept there. To try it locally, use `npm run build` and `npm start`, not `npm run dev`.
 
 **No double bookings.** Each booking stores the time it keeps the car off the road, including two hours to get it ready again. A Postgres exclusion constraint refuses two overlapping bookings of one car, even if two people confirm at the same moment.
 

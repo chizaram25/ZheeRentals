@@ -3,7 +3,7 @@ import { DRIVE_MINUTES } from '../../shared/tracking.ts'
 import { cars, cities, companies, companyOf } from '../data'
 import hire from '../../samples/photos/ghost-alley.jpg'
 import list from '../../samples/photos/land-cruiser-black.jpg'
-import { go } from '../router'
+import { go, inApp, installed, landing } from '../router'
 import { useStore } from '../store'
 import { Button } from '../Button'
 import { Icon } from '../ui'
@@ -36,7 +36,7 @@ const Steps = ({ title, list }: { title: string; list: string[][] }) => (
 /** The front door: customers go one way, rental companies the other. */
 export function Landing() {
   const { user, company } = useStore()
-  const customer = user ? '#home' : '#sign-in', owner = company ? '#my-company' : '#join'
+  const customer = inApp(user ? 'home' : 'sign-in'), owner = inApp(company ? 'my-company' : 'join')
   return (
     <>
       <div className="wrap landing">
@@ -80,7 +80,7 @@ export function CustomerSignIn({ then }: { then?: string }) {
   if (user !== null) return null
   return (
     <div className="narrow">
-      <a className="back" href="#welcome"><Icon name="back" />Back</a>
+      {!installed() && <a className="back" href={landing}><Icon name="back" />Back</a>}
       <SignIn start="up" />
       <p className="muted">Do you run a car rental company? <a href="#join">Register it here</a>.</p>
     </div>
